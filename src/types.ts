@@ -11,12 +11,15 @@ export type TicketStatus =
   | 'absent'
 export type TicketSource = 'app' | 'walkin'
 export type ClientStep =
+  | 'discover'
   | 'home'
   | 'service'
   | 'compare'
   | 'ticket'
   | 'done'
   | 'history'
+
+export type ShopBrowse = 'nearby' | 'favorites' | 'empty'
 
 export interface UserAccount {
   id: string
@@ -71,6 +74,29 @@ export interface Ticket {
   estimateMaxMinutes: number | null
   /** Fin réelle du service (historique client) */
   completedAt: number | null
+  /** Salon dans lequel le ticket a été pris */
+  shopId: string
+}
+
+export interface ClientLocation {
+  lat: number
+  lng: number
+  /** true quand le navigateur a donné la position réelle */
+  exact: boolean
+}
+
+export interface ShopFloor {
+  id: string
+  name: string
+  city: string
+  area: string
+  address: string
+  lat: number
+  lng: number
+  live: boolean
+  barbers: BarberProfile[]
+  tickets: Ticket[]
+  services: Service[]
 }
 
 export interface SalonInfo {
@@ -86,6 +112,12 @@ export interface AppState {
   tickets: Ticket[]
   services: Service[]
   sessionAccountId: string | null
+  /** Salons autres que le salon vivant (file simulée, réservable côté client) */
+  places: ShopFloor[]
+  favoriteShopIds: string[]
+  selectedShopId: string | null
+  clientLocation: ClientLocation | null
+  shopBrowse: ShopBrowse
   clientStep: ClientStep
   selectedServiceId: string | null
   selectedPreference: TicketPreference | null

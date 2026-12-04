@@ -7,8 +7,9 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { createGuestPlaces } from '../data/shops'
 import { createInitialState, STORAGE_KEY } from '../data/seed'
-import { isValidMoroccoMobile, normalizePhone } from '../logic/phone'
+import { canonicalPhone, isValidAccountPhone } from '../logic/phone'
 import {
   estimateWait,
   nextEligibleTicket,
@@ -22,9 +23,18 @@ import {
   syncStateToSheets,
   type SheetActivityEvent,
 } from '../services/googleSheets'
+import {
+  commitFloorTickets,
+  findOpenTicket,
+  findTicket,
+  resolveFloor,
+  stampFloorTickets,
+} from '../logic/shops'
 import type {
   AppState,
+  ClientLocation,
   ClientStep,
+  ShopBrowse,
   TicketPreference,
   UserAccount,
   UserRole,
@@ -53,8 +63,14 @@ interface AppStoreValue {
   selectService: (serviceId: string) => void
   selectPreference: (preference: TicketPreference) => void
   selectUsualBarber: (barberId: string) => void
-  takeTicket: () => void
+  takeTicket: (preference?: TicketPreference) => void
   cancelMyTicket: () => void
+  enterShop: (shopId: string) => void
+  leaveShop: () => void
+  toggleFavorite: (shopId: string) => void
+  setShopBrowse: (browse: ShopBrowse) => void
+  setClientLocation: (location: ClientLocation) => void
+  focusMyTicket: () => void
   dismissAlert: () => void
   clearQueue: () => void
   toggleRuleInfo: () => void
@@ -130,9 +146,50 @@ function loadState(): AppState {
     }
     const accounts = dedupeAccountsByPhone(parsed.accounts ?? [])
     const keptIds = new Set(accounts.map((a) => a.id))
+    const tickets = (parsed.tickets ?? []).map((t) => ({
+      ...t,
+      shopId: t.shopId || parsed.salon.id,
+      comingSoonNotifiedAt: t.comingSoonNotifiedAt ?? null,
+      estimateAnchorAt: t.estimateAnchorAt ?? null,
+      estimateMaxMinutes: t.estimateMaxMinutes ?? null,
+      completedAt:
+        t.completedAt ?? (t.status === 'completed' ? t.createdAt : null),
+    }))
+    const seedPlaces = createGuestPlaces(Date.now())
+    const savedPlaces = parsed.places ?? []
+    const places = seedPlaces.map((shop) => {
+      const prev = savedPlaces.find((item) => item.id === shop.id)
+      if (!prev) return shop
+      return {
+        ...shop,
+        barbers: prev.barbers?.length ? prev.barbers : shop.barbers,
+        tickets: (prev.tickets ?? []).map((t) => ({
+          ...t,
+          shopId: t.shopId || shop.id,
+        })),
+      }
+    })
+    let clientStep = parsed.clientStep ?? 'discover'
+    let selectedShopId = parsed.selectedShopId ?? null
+    if (clientStep === 'home' && !parsed.selectedShopId) {
+      clientStep = 'discover'
+    }
+    if (
+      (clientStep === 'ticket' || clientStep === 'done') &&
+      !selectedShopId
+    ) {
+      selectedShopId = 'salon-atlas'
+    }
     return {
       ...parsed,
       accounts,
+      tickets,
+      places,
+      favoriteShopIds: parsed.favoriteShopIds ?? [],
+      selectedShopId,
+      clientLocation: parsed.clientLocation ?? null,
+      shopBrowse: parsed.shopBrowse ?? 'nearby',
+      clientStep,
       sessionAccountId:
         parsed.sessionAccountId && keptIds.has(parsed.sessionAccountId)
           ? parsed.sessionAccountId
@@ -140,15 +197,6 @@ function loadState(): AppState {
       alert: null,
       notificationsByAccountId: parsed.notificationsByAccountId ?? {},
       showRuleInfo: parsed.showRuleInfo ?? false,
-      tickets: (parsed.tickets ?? []).map((t) => ({
-        ...t,
-        comingSoonNotifiedAt: t.comingSoonNotifiedAt ?? null,
-        estimateAnchorAt: t.estimateAnchorAt ?? null,
-        estimateMaxMinutes: t.estimateMaxMinutes ?? null,
-        completedAt:
-          t.completedAt ??
-          (t.status === 'completed' ? t.createdAt : null),
-      })),
       barbers: (parsed.barbers ?? []).map((b) => ({
         ...b,
         serviceStartedAt: b.serviceStartedAt ?? null,
@@ -199,11 +247,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const loginWithPhone = useCallback(
     (phone: string, name?: string, expectedRole?: UserRole) => {
-      const normalized = normalizePhone(phone)
-      if (!isValidMoroccoMobile(normalized)) {
+      const normalized = canonicalPhone(phone)
+      if (!isValidAccountPhone(normalized)) {
         return {
           ok: false as const,
-          error: 'Entrez un numéro marocain valide (ex. 06XXXXXXXX).',
+          error: normalized.startsWith('+')
+            ? 'Entrez un numéro valide pour ce pays.'
+            : 'Entrez un numéro marocain valide (ex. 06XXXXXXXX).',
         }
       }
 
@@ -230,19 +280,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
           // Même numéro = même compte (jamais de 2e inscription)
           const openTicket =
             existing.role === 'client'
-              ? s.tickets.find(
-                  (t) =>
-                    t.clientAccountId === existing.id &&
-                    (t.status === 'waiting' ||
-                      t.status === 'called' ||
-                      t.status === 'in_service'),
+              ? findOpenTicket(
+                  { ...s, tickets: s.tickets, places: s.places },
+                  existing.id,
                 )
               : null
           return track(
             {
               ...s,
               sessionAccountId: existing.id,
-              clientStep: openTicket ? 'ticket' : 'home',
+              clientStep: openTicket ? 'ticket' : 'discover',
+              selectedShopId: openTicket?.shopId ?? null,
               alert: null,
               myTicketId: openTicket?.id ?? null,
             },
@@ -287,7 +335,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             ...s,
             accounts: dedupeAccountsByPhone([...s.accounts, account]),
             sessionAccountId: id,
-            clientStep: 'home',
+            clientStep: 'discover',
             myTicketId: null,
             selectedServiceId: null,
             selectedPreference: null,
@@ -315,7 +363,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         ...s,
         sessionAccountId: null,
         alert: null,
-        clientStep: 'home' as const,
+        clientStep: 'discover' as const,
         selectedServiceId: null,
         selectedPreference: null,
       }
@@ -353,25 +401,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setState((s) => ({ ...s, selectedUsualBarberId: barberId }))
   }, [])
 
-  const takeTicket = useCallback(() => {
+  const takeTicket = useCallback((preference?: TicketPreference) => {
     setState((s) => {
+      const selectedPreference = preference ?? s.selectedPreference
       const account = s.accounts.find((a) => a.id === s.sessionAccountId)
+      const floor = resolveFloor(s, s.selectedShopId)
       if (
         !account ||
         account.role !== 'client' ||
+        !floor ||
         !s.selectedServiceId ||
-        !s.selectedPreference
+        !selectedPreference ||
+        findOpenTicket(s, account.id)
       ) {
         return s
       }
 
       const preferredBarberId =
-        s.selectedPreference === 'usual'
+        selectedPreference === 'usual'
           ? (s.selectedUsualBarberId ??
-            s.barbers.find((b) => b.active)?.id ??
+            floor.barbers.find((b) => b.active)?.id ??
             null)
           : null
-      if (s.selectedPreference === 'usual' && !preferredBarberId) return s
+      if (selectedPreference === 'usual' && !preferredBarberId) return s
 
       const id = `t-mine-${Date.now()}`
       const ticket = {
@@ -379,7 +431,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         label: account.name,
         phone: account.phone,
         serviceId: s.selectedServiceId,
-        preference: s.selectedPreference,
+        preference: selectedPreference,
         preferredBarberId,
         assignedBarberId: null,
         status: 'waiting' as const,
@@ -390,31 +442,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
         estimateAnchorAt: null,
         estimateMaxMinutes: null,
         completedAt: null,
+        shopId: floor.id,
       }
-
-      let next = refreshWaitingEstimates({
-        ...s,
-        tickets: [...s.tickets, ticket],
-        myTicketId: id,
-        clientStep: 'ticket',
-        alert: null,
+      const tickets = stampFloorTickets({
+        ...floor,
+        tickets: [...floor.tickets, ticket],
       })
-
-      const estimate = estimateWait(
-        next,
-        ticket.preference,
-        ticket.serviceId,
-        ticket.preferredBarberId,
-        ticket.id,
+      const next = commitFloorTickets(
+        {
+          ...s,
+          selectedPreference,
+          myTicketId: id,
+          clientStep: 'ticket',
+          selectedShopId: floor.id,
+          alert: null,
+        },
+        floor.id,
+        tickets,
       )
-      if (estimate.canComeNow) {
-        next = { ...next, alert: 'Vous pouvez venir maintenant' }
-      } else {
-        next = maybeAlertForClient(next)
-      }
+
       return track(next, {
         event: 'ticket_created',
-        summary: `Ticket pris · ${account.name} · ${ticket.preference}`,
+        summary: `Ticket pris · ${account.name} · ${floor.name}`,
         entityType: 'ticket',
         entityId: id,
       })
@@ -424,26 +473,88 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const cancelMyTicket = useCallback(() => {
     setState((s) => {
       if (!s.myTicketId) return s
-      const ticketId = s.myTicketId
-      const tickets = s.tickets.map((t) =>
-        t.id === ticketId
-          ? { ...t, status: 'cancelled' as const, assignedBarberId: null }
-          : t,
-      )
+      const ticket = findTicket(s, s.myTicketId)
+      const floor = ticket ? resolveFloor(s, ticket.shopId) : null
+      if (!ticket || !floor) return s
+      const tickets = stampFloorTickets({
+        ...floor,
+        tickets: floor.tickets.map((item) =>
+          item.id === ticket.id
+            ? { ...item, status: 'cancelled' as const, assignedBarberId: null }
+            : item,
+        ),
+      })
       return track(
-        refreshWaitingEstimates({
-          ...s,
+        commitFloorTickets(
+          { ...s, clientStep: 'done', alert: null, selectedShopId: floor.id },
+          floor.id,
           tickets,
-          clientStep: 'done',
-          alert: null,
-        }),
+        ),
         {
           event: 'ticket_cancelled',
           summary: 'Ticket annulé par le client',
           entityType: 'ticket',
-          entityId: ticketId,
+          entityId: ticket.id,
         },
       )
+    })
+  }, [])
+
+  const enterShop = useCallback((shopId: string) => {
+    setState((s) => {
+      const floor = resolveFloor(s, shopId)
+      if (!floor) return s
+      const usual =
+        floor.barbers.find((b) => b.active)?.id ?? s.selectedUsualBarberId
+      return {
+        ...s,
+        selectedShopId: shopId,
+        clientStep: 'home',
+        selectedServiceId: null,
+        selectedPreference: null,
+        selectedUsualBarberId: usual,
+        alert: null,
+      }
+    })
+  }, [])
+
+  const leaveShop = useCallback(() => {
+    setState((s) => ({ ...s, clientStep: 'discover', alert: null }))
+  }, [])
+
+  const toggleFavorite = useCallback((shopId: string) => {
+    setState((s) => {
+      const has = s.favoriteShopIds.includes(shopId)
+      return {
+        ...s,
+        favoriteShopIds: has
+          ? s.favoriteShopIds.filter((id) => id !== shopId)
+          : [...s.favoriteShopIds, shopId],
+      }
+    })
+  }, [])
+
+  const setShopBrowse = useCallback((shopBrowse: ShopBrowse) => {
+    setState((s) => ({ ...s, shopBrowse }))
+  }, [])
+
+  const setClientLocation = useCallback((clientLocation: ClientLocation) => {
+    setState((s) => ({ ...s, clientLocation }))
+  }, [])
+
+  const focusMyTicket = useCallback(() => {
+    setState((s) => {
+      const ticket =
+        findTicket(s, s.myTicketId) ??
+        findOpenTicket(s, s.sessionAccountId)
+      if (!ticket) return { ...s, clientStep: 'discover' }
+      return {
+        ...s,
+        myTicketId: ticket.id,
+        selectedShopId: ticket.shopId,
+        clientStep: 'ticket',
+        alert: null,
+      }
     })
   }, [])
 
@@ -489,12 +600,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const createBarberAccount = useCallback(
     (input: { name: string; phone: string }) => {
-      const phone = normalizePhone(input.phone)
+      const phone = canonicalPhone(input.phone)
       const name = input.name.trim()
       if (!name) {
         return { ok: false as const, error: 'Le nom du coiffeur est requis.' }
       }
-      if (!isValidMoroccoMobile(phone)) {
+      if (!isValidAccountPhone(phone)) {
         return {
           ok: false as const,
           error: 'Numéro invalide. Exemple : 06XXXXXXXX',
@@ -608,6 +719,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           source: 'walkin' as const,
           createdAt: Date.now(),
           clientAccountId: null,
+          shopId: s.salon.id,
           comingSoonNotifiedAt: null,
           estimateAnchorAt: null,
           estimateMaxMinutes: null,
@@ -925,6 +1037,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       selectUsualBarber,
       takeTicket,
       cancelMyTicket,
+      enterShop,
+      leaveShop,
+      toggleFavorite,
+      setShopBrowse,
+      setClientLocation,
+      focusMyTicket,
       dismissAlert,
       clearQueue,
       toggleRuleInfo,
@@ -952,6 +1070,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       selectUsualBarber,
       takeTicket,
       cancelMyTicket,
+      enterShop,
+      leaveShop,
+      toggleFavorite,
+      setShopBrowse,
+      setClientLocation,
+      focusMyTicket,
       dismissAlert,
       clearQueue,
       toggleRuleInfo,

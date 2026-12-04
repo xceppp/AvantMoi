@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { PhoneField } from '../../components/PhoneField'
 import { SALON_PHONES } from '../../data/seed'
 import { useApp } from '../../store/AppStore'
 import type { UserRole } from '../../types'
@@ -76,14 +76,7 @@ export function RoleLogin({
         <form className="stack" onSubmit={submit}>
           <label className="form-row">
             <span className="tiny muted">Numéro de téléphone</span>
-            <input
-              inputMode="tel"
-              autoComplete="tel"
-              placeholder="06 XX XX XX XX"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              required
-            />
+            <PhoneField onChange={setPhone} />
           </label>
           {expectedRole === 'client' && (
             <label className="form-row">
@@ -106,12 +99,6 @@ export function RoleLogin({
             {copy.hint}
           </p>
         </div>
-
-        <nav className="portal-links">
-          <Link to="/client">/client</Link>
-          <Link to="/admin">/admin</Link>
-          <Link to="/barber1">/barber1</Link>
-        </nav>
       </div>
     </div>
   )

@@ -1,32 +1,53 @@
 import { WaitTimer } from '../../components/WaitTimer'
 import {
-  describePreference,
   estimateWait,
   formatUpdatedAt,
   formatWait,
   peopleAheadForTicket,
 } from '../../logic/queue'
+import { findTicket, resolveFloor } from '../../logic/shops'
 import { useApp } from '../../store/AppStore'
+import { ClientSteps } from './ClientSteps'
+import { ShopBar } from './ShopBar'
 
 export function ClientTicket() {
-  const { state, cancelMyTicket } = useApp()
-  const ticket = state.tickets.find((t) => t.id === state.myTicketId)
+  const { state, cancelMyTicket, setClientStep } = useApp()
+  const ticket = findTicket(state, state.myTicketId)
+  const floor = resolveFloor(state, ticket?.shopId ?? state.selectedShopId)
 
-  if (!ticket) {
-    return <p className="lead">Aucun ticket actif.</p>
+  if (!ticket || !floor) {
+    return (
+      <>
+        <h1>Pas de place en cours</h1>
+        <p className="lead">Vous n’avez pas de ticket actif.</p>
+        <button
+          type="button"
+          className="btn"
+          onClick={() => setClientStep('discover')}
+        >
+          Voir les salons
+        </button>
+      </>
+    )
   }
 
   const service =
-    state.services.find((s) => s.id === ticket.serviceId)?.name ?? 'Service'
+    floor.services.find((s) => s.id === ticket.serviceId)?.name ?? 'Service'
   const estimate = estimateWait(
-    state,
+    floor,
     ticket.preference,
     ticket.serviceId,
     ticket.preferredBarberId,
     ticket.id,
   )
-  const ahead = peopleAheadForTicket(state.tickets, ticket, state.barbers)
-  const assigned = state.barbers.find((b) => b.id === ticket.assignedBarberId)
+  const ahead = peopleAheadForTicket(floor.tickets, ticket, floor.barbers)
+  const asked =
+    floor.barbers.find((b) => b.id === ticket.preferredBarberId)?.name ?? null
+  const assigned = floor.barbers.find((b) => b.id === ticket.assignedBarberId)
+  const withWhom =
+    ticket.preference === 'first_available'
+      ? 'Le premier coiffeur libre'
+      : (asked ?? 'Votre coiffeur')
   const accountAlert = ticket.clientAccountId
     ? state.notificationsByAccountId[ticket.clientAccountId]
     : null
@@ -38,72 +59,81 @@ export function ClientTicket() {
     ticket.estimateMaxMinutes ??
     (estimate.canComeNow ? 0 : estimate.maxMinutes)
 
-  let statusLabel = 'Place réservée'
-  if (ticket.status === 'called') statusLabel = 'Votre tour approche'
-  else if (ticket.status === 'in_service') statusLabel = 'En cours de service'
-  else if (ticket.status === 'waiting' && estimate.canComeNow) {
-    statusLabel = 'Vous pouvez venir maintenant'
+  let title = 'Votre place est gardée'
+  let instruction =
+    'Restez dans le quartier. Cette page se met à jour quand votre tour approche.'
+
+  if (ticket.status === 'called') {
+    title = 'C’est votre tour'
+    instruction = assigned
+      ? `Présentez-vous au salon. ${assigned.name} vous attend.`
+      : 'Présentez-vous au salon maintenant.'
+  } else if (ticket.status === 'in_service') {
+    title = 'La coupe a commencé'
+    instruction = assigned
+      ? `Vous êtes avec ${assigned.name}.`
+      : 'Votre coupe est en cours.'
+  } else if (ticket.status === 'waiting' && estimate.canComeNow) {
+    title = 'Venez maintenant'
+    instruction =
+      'Un coiffeur est libre. Présentez-vous au salon, votre place est gardée.'
   } else if (ticket.status === 'waiting' && comingSoon) {
-    statusLabel = 'Votre tour approche — préparez-vous'
+    title = 'Préparez-vous'
+    instruction = 'Votre tour approche. Rapprochez-vous du salon.'
+  } else if (ticket.status === 'waiting') {
+    title = formatWait(estimate)
   }
+
+  const showTimer =
+    ticket.status === 'waiting' && !estimate.canComeNow && maxMinutes > 0
 
   return (
     <>
-      <p className="eyebrow">Votre ticket</p>
-      <h1>Votre place</h1>
-      <p className="lead">Votre place est réservée dans la file.</p>
+      <ShopBar />
+      <ClientSteps current={3} />
+      <p className="eyebrow">{service}</p>
+      <h1>{title}</h1>
+      <p className="lead">{instruction}</p>
 
-      <div className="ticket-panel">
-        <span className="status-pill on-dark">{statusLabel}</span>
-        <div className="big">{service}</div>
-        <div className="muted">{describePreference(ticket, state.barbers)}</div>
-
-        {ticket.status === 'waiting' && (
-          <>
-            <WaitTimer
-              estimate={estimate}
-              anchorAt={anchorAt}
-              maxMinutes={maxMinutes}
-              active
-            />
-            <div className="tiny muted" style={{ marginTop: 4 }}>
-              {formatWait(estimate)}
-              {' · '}
-              {ahead === 0
-                ? 'Vous êtes le prochain éligible'
-                : `${ahead} devant vous`}
-              {' · '}
-              Mis à jour {formatUpdatedAt(anchorAt)}
-            </div>
-          </>
-        )}
-
-        {comingSoon && ticket.status === 'waiting' && (
-          <div className="coming-soon-box">
-            Votre tour approche — préparez-vous.
-          </div>
-        )}
-
-        {ticket.status === 'called' && (
-          <div className="tiny muted">
-            Présentez-vous au salon
-            {assigned ? ` · ${assigned.name} vous attend` : ''}.
-          </div>
-        )}
-
-        {ticket.status === 'in_service' && assigned && (
-          <div className="tiny muted">
-            Service en cours avec {assigned.name}.
-          </div>
-        )}
+      <div className="fact-list">
+        <div className="fact">
+          <span>Coupe</span>
+          <strong>{service}</strong>
+        </div>
+        <div className="fact">
+          <span>Avec</span>
+          <strong>{assigned?.name ?? withWhom}</strong>
+        </div>
+        <div className="fact">
+          <span>Devant vous</span>
+          <strong>
+            {ticket.status === 'waiting'
+              ? ahead === 0
+                ? 'Personne'
+                : `${ahead} personne${ahead > 1 ? 's' : ''}`
+              : '—'}
+          </strong>
+        </div>
       </div>
 
-      {(ticket.status === 'waiting' || ticket.status === 'called') && (
-        <div className="footer-actions">
-          <button type="button" className="btn-danger" onClick={cancelMyTicket}>
-            Annuler mon ticket
-          </button>
+      {showTimer && (
+        <div className="ticket-panel">
+          <WaitTimer
+            estimate={estimate}
+            anchorAt={anchorAt}
+            maxMinutes={maxMinutes}
+            active
+          />
+          <p className="tiny muted">
+            Estimation à {formatUpdatedAt(anchorAt)}
+          </p>
         </div>
+      )}
+
+      {(ticket.status === 'waiting' || ticket.status === 'called') && (
+        <button type="button" className="btn-ghost back-btn" onClick={cancelMyTicket}>
+          Annuler ma place
+        </button>
       )}
     </>
   )

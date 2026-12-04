@@ -1,16 +1,28 @@
 import { AppShell } from '../../components/AppShell'
 import { useApp } from '../../store/AppStore'
 import { ClientCompare } from './ClientCompare'
+import { ClientDiscover } from './ClientDiscover'
 import { ClientDone } from './ClientDone'
 import { ClientHistory } from './ClientHistory'
 import { ClientHome } from './ClientHome'
 import { ClientService } from './ClientService'
 import { ClientTicket } from './ClientTicket'
 
+const STEP_TITLE = {
+  discover: 'Autour de moi',
+  home: 'Quelle coupe ?',
+  service: 'Quelle coupe ?',
+  compare: 'Votre attente',
+  ticket: 'Ma place',
+  done: 'Terminé',
+  history: 'Mes coupes',
+} as const
+
 export function ClientApp() {
   const { state } = useApp()
 
-  let screen = <ClientHome />
+  let screen = <ClientDiscover />
+  if (state.clientStep === 'home') screen = <ClientHome />
   if (state.clientStep === 'service') screen = <ClientService />
   if (state.clientStep === 'compare') screen = <ClientCompare />
   if (state.clientStep === 'ticket') screen = <ClientTicket />
@@ -18,7 +30,7 @@ export function ClientApp() {
   if (state.clientStep === 'history') screen = <ClientHistory />
 
   return (
-    <AppShell title="AvantMoi" subtitle="Espace client" showAlert>
+    <AppShell title={STEP_TITLE[state.clientStep]} showAlert>
       {screen}
     </AppShell>
   )

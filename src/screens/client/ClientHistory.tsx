@@ -1,5 +1,6 @@
-import { describePreference } from '../../logic/queue'
+import { listFloors } from '../../logic/shops'
 import { useApp } from '../../store/AppStore'
+import { ShopBar } from './ShopBar'
 
 function formatDate(ts: number) {
   return new Intl.DateTimeFormat('fr-MA', {
@@ -9,52 +10,54 @@ function formatDate(ts: number) {
 }
 
 export function ClientHistory() {
-  const { state, session, setClientStep } = useApp()
+  const { state, session } = useApp()
 
-  const history = state.tickets
+  const history = listFloors(state)
+    .flatMap((shop) =>
+      shop.tickets.map((ticket) => ({ ticket, shopName: shop.name })),
+    )
     .filter(
-      (t) =>
+      ({ ticket }) =>
         session &&
-        (t.clientAccountId === session.id || t.phone === session.phone) &&
-        (t.status === 'completed' ||
-          t.status === 'cancelled' ||
-          t.status === 'absent'),
+        (ticket.clientAccountId === session.id ||
+          ticket.phone === session.phone) &&
+        (ticket.status === 'completed' ||
+          ticket.status === 'cancelled' ||
+          ticket.status === 'absent'),
     )
     .sort(
       (a, b) =>
-        (b.completedAt ?? b.createdAt) - (a.completedAt ?? a.createdAt),
+        (b.ticket.completedAt ?? b.ticket.createdAt) -
+        (a.ticket.completedAt ?? a.ticket.createdAt),
     )
 
   return (
     <>
-      <button
-        type="button"
-        className="btn-ghost back-btn"
-        onClick={() => setClientStep('home')}
-      >
-        ← Accueil
-      </button>
-      <p className="eyebrow">Mon historique</p>
-      <h1>Mes coupes</h1>
+      <ShopBar />
+      <h1>Vos coupes passées</h1>
       <p className="lead">
-        Vos passages passés chez {state.salon.name}, liés à votre numéro.
+        Chaque passage terminé reste lié à votre numéro, quel que soit le
+        salon.
       </p>
 
       {history.length === 0 && (
-        <div className="panel tiny muted">
-          Aucune coupe enregistrée pour le moment. Après un service terminé,
-          elle apparaîtra ici.
+        <div className="panel">
+          Aucune coupe pour le moment. Après votre premier passage, il
+          apparaîtra ici.
         </div>
       )}
 
-      <div className="stack">
-        {history.map((ticket) => {
+      <div className="card-grid auto">
+        {history.map(({ ticket, shopName }) => {
+          const floor = listFloors(state).find((shop) =>
+            shop.tickets.some((item) => item.id === ticket.id),
+          )
           const service =
-            state.services.find((s) => s.id === ticket.serviceId)?.name ??
+            floor?.services.find((s) => s.id === ticket.serviceId)?.name ??
             'Service'
           const barber =
-            state.barbers.find((b) => b.id === ticket.assignedBarberId) ??
-            state.barbers.find((b) => b.id === ticket.preferredBarberId)
+            floor?.barbers.find((b) => b.id === ticket.assignedBarberId) ??
+            floor?.barbers.find((b) => b.id === ticket.preferredBarberId)
           const when = ticket.completedAt ?? ticket.createdAt
           const statusLabel =
             ticket.status === 'completed'
@@ -76,7 +79,8 @@ export function ClientHistory() {
                 </span>
               </header>
               <div className="sub">
-                {barber ? barber.name : describePreference(ticket, state.barbers)}
+                {shopName}
+                {barber ? ` · avec ${barber.name}` : ''}
               </div>
               <div className="sub">{formatDate(when)}</div>
             </article>

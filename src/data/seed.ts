@@ -1,3 +1,4 @@
+import { createGuestPlaces } from './shops'
 import type {
   AppState,
   BarberProfile,
@@ -98,7 +99,12 @@ export function createInitialState(): AppState {
     tickets: [],
     services: SERVICES,
     sessionAccountId: null,
-    clientStep: 'home',
+    places: createGuestPlaces(now),
+    favoriteShopIds: [],
+    selectedShopId: null,
+    clientLocation: null,
+    shopBrowse: 'nearby',
+    clientStep: 'discover',
     selectedServiceId: null,
     selectedPreference: null,
     selectedUsualBarberId: 'barber-yassine',

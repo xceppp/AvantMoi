@@ -1,10 +1,15 @@
 import { useApp } from '../../store/AppStore'
+import { ShopBar } from './ShopBar'
+import { useShopFloor } from './useShopFloor'
 
 export function ClientService() {
-  const { state, selectService, setClientStep } = useApp()
+  const { selectService, setClientStep } = useApp()
+  const floor = useShopFloor()
+  if (!floor) return null
 
   return (
     <>
+      <ShopBar />
       <button
         type="button"
         className="btn-ghost back-btn"
@@ -13,11 +18,13 @@ export function ClientService() {
         ← Retour
       </button>
       <p className="eyebrow">Étape 1</p>
-      <h1>Quel service ?</h1>
-      <p className="lead">Choisissez la prestation pour estimer l’attente.</p>
+      <h1>Pour quelle coupe venez-vous ?</h1>
+      <p className="lead">
+        Touchez une coupe pour voir l’attente avant de vous déplacer.
+      </p>
 
-      <div className="stack">
-        {state.services.map((service) => (
+      <div className="card-grid cols-3">
+        {floor.services.map((service) => (
           <button
             key={service.id}
             type="button"
@@ -30,7 +37,7 @@ export function ClientService() {
                 Durée moyenne ~{service.durationMinutes} min
               </span>
             </span>
-            <span aria-hidden>→</span>
+            <span className="pick-go">Voir l’attente</span>
           </button>
         ))}
       </div>

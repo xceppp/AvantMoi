@@ -1,125 +1,143 @@
-import {
-  estimateWait,
-  formatUpdatedAt,
-  formatWait,
-} from '../../logic/queue'
+import { estimateWait, formatUpdatedAt, formatWait } from '../../logic/queue'
+import { findOpenTicket } from '../../logic/shops'
 import { useApp } from '../../store/AppStore'
+import type { TicketPreference } from '../../types'
+import { ClientSteps } from './ClientSteps'
+import { ShopBar } from './ShopBar'
+import { useShopFloor } from './useShopFloor'
 
 export function ClientCompare() {
   const {
     state,
+    session,
     selectPreference,
     selectUsualBarber,
     takeTicket,
     setClientStep,
+    focusMyTicket,
   } = useApp()
+  const floor = useShopFloor()
+
+  if (!floor) return null
 
   const service =
-    state.services.find((s) => s.id === state.selectedServiceId) ??
-    state.services[0]
-  const activeBarbers = state.barbers.filter((b) => b.active)
+    floor.services.find((s) => s.id === state.selectedServiceId) ??
+    floor.services[0]
+  const activeBarbers = floor.barbers.filter((b) => b.active)
   const usualId =
     state.selectedUsualBarberId &&
     activeBarbers.some((b) => b.id === state.selectedUsualBarberId)
       ? state.selectedUsualBarberId
-      : activeBarbers[0]?.id ?? null
+      : (activeBarbers[0]?.id ?? null)
   const usualBarber = activeBarbers.find((b) => b.id === usualId)
+  const severalBarbers = activeBarbers.length > 1
+  const open = findOpenTicket(state, session?.id ?? null)
 
-  const usual = estimateWait(state, 'usual', service.id, usualId)
-  const first = estimateWait(state, 'first_available', service.id, null)
+  const usual = estimateWait(floor, 'usual', service.id, usualId)
+  const first = estimateWait(floor, 'first_available', service.id, null)
+
+  function choose(preference: TicketPreference) {
+    selectPreference(preference)
+    takeTicket(preference)
+  }
 
   return (
     <>
+      <ShopBar />
+      <ClientSteps current={2} />
       <button
         type="button"
         className="btn-ghost back-btn"
-        onClick={() => setClientStep('service')}
+        onClick={() => setClientStep('home')}
       >
-        ← Services
+        ← Changer de coupe
       </button>
 
       <p className="eyebrow">{service.name}</p>
-      <h1>Deux options d’attente</h1>
+      <h1>Combien de temps attendre ?</h1>
       <p className="lead">
-        Choisissez avant de prendre votre place dans la file.
+        {severalBarbers
+          ? 'Deux façons de prendre votre place. Chaque bouton vous inscrit tout de suite.'
+          : 'Voici l’attente pour cette coupe. Le bouton vous inscrit tout de suite.'}
       </p>
-      <p className="tiny muted" style={{ margin: 0 }}>
-        Mis à jour à {formatUpdatedAt(state.lastEstimateUpdatedAt)}
-      </p>
-
-      {activeBarbers.length > 1 && (
-        <label className="form-row">
-          <span className="tiny muted">Mon coiffeur habituel</span>
-          <select
-            value={usualId ?? ''}
-            onChange={(e) => selectUsualBarber(e.target.value)}
-          >
-            {activeBarbers.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </select>
-        </label>
+      {open && (
+        <button type="button" className="open-ticket-card" onClick={focusMyTicket}>
+          <span>Vous avez déjà une place en cours</span>
+          <strong>Voir ma place</strong>
+        </button>
       )}
 
-      <div className="stack">
-        <button
-          type="button"
-          className={`choice-card ${state.selectedPreference === 'usual' ? 'selected' : ''}`}
-          onClick={() => selectPreference('usual')}
-          disabled={!usualBarber}
-        >
-          <div className="row-between">
-            <strong>
-              {usualBarber?.name ?? 'Coiffeur'} · Mon coiffeur habituel
-            </strong>
-            {state.selectedPreference === 'usual' && (
-              <span className="status-pill ok">Choisi</span>
-            )}
+      {severalBarbers && (
+        <div className="stack">
+          <span className="tiny muted">
+            Le coiffeur que vous voulez attendre
+          </span>
+          <div className="barber-picks" role="radiogroup" aria-label="Coiffeur">
+            {activeBarbers.map((barber) => (
+              <button
+                key={barber.id}
+                type="button"
+                role="radio"
+                aria-checked={barber.id === usualId}
+                className={`chip ${barber.id === usualId ? 'active' : ''}`}
+                onClick={() => selectUsualBarber(barber.id)}
+              >
+                {barber.name}
+              </button>
+            ))}
           </div>
-          <div className={`wait-value ${usual.canComeNow ? 'now' : ''}`}>
-            {formatWait(usual)}
-          </div>
-          <div className="meta">
+        </div>
+      )}
+
+      <div className={`card-grid ${severalBarbers ? 'cols-2' : ''}`}>
+        <article className="wait-choice">
+          <p className="eyebrow">Attendre un coiffeur</p>
+          <h2>{usualBarber?.name ?? 'Coiffeur'}</h2>
+          <p className={`wait-value ${usual.canComeNow ? 'now' : ''}`}>
+            {usualBarber ? formatWait(usual) : 'Indisponible'}
+          </p>
+          <p className="meta">
             {usual.canComeNow
-              ? 'Ce coiffeur peut vous prendre maintenant'
-              : `${usual.peopleAhead} client(s) devant dans sa file`}
-          </div>
-        </button>
+              ? `${usualBarber?.name ?? 'Ce coiffeur'} peut vous prendre tout de suite. Vous restez dans sa file.`
+              : `${usual.peopleAhead} personne(s) avant vous, uniquement chez ${usualBarber?.name ?? 'ce coiffeur'}.`}
+          </p>
+          <button
+            type="button"
+            className="btn"
+            disabled={!usualBarber || Boolean(open)}
+            onClick={() => choose('usual')}
+          >
+            {open ? 'Place déjà prise' : `Je choisis ${usualBarber?.name ?? 'ce coiffeur'}`}
+          </button>
+        </article>
 
-        <button
-          type="button"
-          className={`choice-card ${state.selectedPreference === 'first_available' ? 'selected' : ''}`}
-          onClick={() => selectPreference('first_available')}
-        >
-          <div className="row-between">
-            <strong>Premier coiffeur disponible</strong>
-            {state.selectedPreference === 'first_available' && (
-              <span className="status-pill ok">Choisi</span>
-            )}
-          </div>
-          <div className={`wait-value ${first.canComeNow ? 'now' : ''}`}>
-            {formatWait(first)}
-          </div>
-          <div className="meta">
-            {first.canComeNow
-              ? 'Un coiffeur est libre maintenant'
-              : `Meilleure option · ${first.peopleAhead} devant au mieux`}
-          </div>
-        </button>
+        {severalBarbers && (
+          <article className="wait-choice">
+            <p className="eyebrow">Partir plus vite</p>
+            <h2>Le premier libre</h2>
+            <p className={`wait-value ${first.canComeNow ? 'now' : ''}`}>
+              {formatWait(first)}
+            </p>
+            <p className="meta">
+              {first.canComeNow
+                ? 'Un coiffeur est déjà libre. Vous ne choisissez pas lequel.'
+                : `${first.peopleAhead} personne(s) avant vous dans la file la plus courte.`}
+            </p>
+            <button
+              type="button"
+              className="btn"
+              disabled={Boolean(open)}
+              onClick={() => choose('first_available')}
+            >
+              {open ? 'Place déjà prise' : 'Je prends le plus rapide'}
+            </button>
+          </article>
+        )}
       </div>
 
-      <div className="footer-actions">
-        <button
-          type="button"
-          className="btn"
-          disabled={!state.selectedPreference}
-          onClick={takeTicket}
-        >
-          Prendre ma place
-        </button>
-      </div>
+      <p className="tiny muted">
+        Estimation à {formatUpdatedAt(state.lastEstimateUpdatedAt)}
+      </p>
     </>
   )
 }

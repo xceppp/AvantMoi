@@ -1,4 +1,5 @@
 import { Navigate } from 'react-router-dom'
+import { PortalFrame } from '../components/PortalFrame'
 import { useApp } from '../store/AppStore'
 import type { UserRole } from '../types'
 import { AdminApp } from './admin/AdminApp'
@@ -21,15 +22,16 @@ export function RolePortal({
 }) {
   const { session } = useApp()
 
-  if (!session) {
-    return <RoleLogin expectedRole={role} portalLabel={portalLabel} />
+  let screen = <RoleLogin expectedRole={role} portalLabel={portalLabel} />
+  if (session && session.role !== role) {
+    screen = <Navigate to={PORTAL_HOME[session.role]} replace />
+  } else if (session && role === 'client') {
+    screen = <ClientApp />
+  } else if (session && role === 'admin') {
+    screen = <AdminApp />
+  } else if (session && role === 'barber') {
+    screen = <BarberApp />
   }
 
-  if (session.role !== role) {
-    return <Navigate to={PORTAL_HOME[session.role]} replace />
-  }
-
-  if (role === 'client') return <ClientApp />
-  if (role === 'admin') return <AdminApp />
-  return <BarberApp />
+  return <PortalFrame role={role}>{screen}</PortalFrame>
 }

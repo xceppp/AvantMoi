@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AppShell } from '../../components/AppShell'
+import { PhoneField } from '../../components/PhoneField'
 import { QUEUE_RULE_FR } from '../../data/seed'
 import { formatPhoneDisplay } from '../../logic/phone'
 import { describePreference, waitingTickets } from '../../logic/queue'
@@ -72,7 +73,8 @@ export function AdminApp() {
         Gérez l’équipe, la file et les walk-ins du salon.
       </p>
 
-      <section className="stack">
+      <div className="workspace admin-board">
+      <section className="stack area-team">
         <div className="row-between">
           <h2>Équipe</h2>
           <button type="button" className="btn-ghost" onClick={toggleRuleInfo}>
@@ -115,7 +117,7 @@ export function AdminApp() {
         ))}
       </section>
 
-      <section className="stack">
+      <section className="stack area-create">
         <h2>Créer un coiffeur</h2>
         <form className="panel stack" onSubmit={onCreateBarber}>
           <label className="form-row">
@@ -129,13 +131,7 @@ export function AdminApp() {
           </label>
           <label className="form-row">
             <span className="tiny muted">Numéro de connexion</span>
-            <input
-              inputMode="tel"
-              value={barberPhone}
-              onChange={(e) => setBarberPhone(e.target.value)}
-              placeholder="06 XX XX XX XX"
-              required
-            />
+            <PhoneField onChange={setBarberPhone} />
           </label>
           {createError && <p className="form-error">{createError}</p>}
           {createOk && <p className="form-ok">{createOk}</p>}
@@ -145,7 +141,7 @@ export function AdminApp() {
         </form>
       </section>
 
-      <section className="stack">
+      <section className="stack area-walkin">
         <h2>Ajouter un walk-in</h2>
         <div className="panel stack">
           <label className="form-row">
@@ -199,7 +195,7 @@ export function AdminApp() {
         </div>
       </section>
 
-      <section className="stack">
+      <section className="stack area-queue">
         <h2>File d’attente</h2>
         {queue.length === 0 && (
           <div className="panel tiny muted">Aucun ticket en attente.</div>
@@ -242,7 +238,7 @@ export function AdminApp() {
         })}
       </section>
 
-      <div className="footer-actions">
+      <div className="footer-actions area-clear">
         <button
           type="button"
           className="btn-ghost"
@@ -258,6 +254,7 @@ export function AdminApp() {
         >
           Vider la file
         </button>
+      </div>
       </div>
     </AppShell>
   )

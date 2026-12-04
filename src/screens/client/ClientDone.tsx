@@ -1,46 +1,43 @@
+import { findTicket, resolveFloor } from '../../logic/shops'
 import { useApp } from '../../store/AppStore'
+import { ShopBar } from './ShopBar'
 
 export function ClientDone() {
-  const { state, setClientStep } = useApp()
-  const ticket = state.tickets.find((t) => t.id === state.myTicketId)
+  const { state, setClientStep, leaveShop } = useApp()
+  const ticket = findTicket(state, state.myTicketId)
+  const shop = ticket ? resolveFloor(state, ticket.shopId) : null
 
   const title =
     ticket?.status === 'cancelled'
-      ? 'Ticket annulé'
+      ? 'Place annulée'
       : ticket?.status === 'absent'
         ? 'Passage manqué'
-        : 'Service terminé'
+        : 'Coupe terminée'
 
   const message =
     ticket?.status === 'cancelled'
-      ? 'Votre place a été libérée.'
+      ? `Votre place${shop ? ` chez ${shop.name}` : ''} a été libérée. Vous pouvez choisir un autre salon.`
       : ticket?.status === 'absent'
-        ? 'Le salon a signalé une absence. La file continue.'
-        : 'Merci — votre passage est clôturé.'
+        ? 'Le salon a noté votre absence. La file a continué sans vous.'
+        : `Merci${shop ? ` · ${shop.name}` : ''}. Ce passage est enregistré dans vos coupes passées.`
 
   return (
     <>
+      <ShopBar />
       <div className="done-hero">
-        <span className="status-pill ok" style={{ margin: '0 auto' }}>
-          {title}
-        </span>
         <h1>{title}</h1>
         <p className="lead">{message}</p>
       </div>
       <div className="footer-actions">
-        <button
-          type="button"
-          className="btn"
-          onClick={() => setClientStep('home')}
-        >
-          Retour à l’accueil
+        <button type="button" className="btn" onClick={leaveShop}>
+          Choisir un salon
         </button>
         <button
           type="button"
           className="btn-secondary"
-          onClick={() => setClientStep('history')}
+          onClick={() => setClientStep('home')}
         >
-          Voir mon historique
+          Reprendre dans ce salon
         </button>
       </div>
     </>

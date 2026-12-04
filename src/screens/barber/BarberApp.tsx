@@ -73,7 +73,8 @@ export function BarberApp() {
         terminer.
       </p>
 
-      <div className="panel stack">
+      <div className="workspace barber-board">
+      <div className="panel stack area-status">
         <div className="row-between">
           <strong>Statut</strong>
           <span
@@ -119,7 +120,7 @@ export function BarberApp() {
         )}
       </div>
 
-      <section className="stack">
+      <section className="stack area-actions">
         <h2>Actions</h2>
         <article className="barber-row">
           <div className="tiny muted">
@@ -193,7 +194,7 @@ export function BarberApp() {
         </article>
       </section>
 
-      <section className="stack">
+      <section className="stack area-queue">
         <h2>Ma file éligible</h2>
         {myQueue.length === 0 && (
           <div className="panel tiny muted">File vide pour vous.</div>
@@ -224,6 +225,7 @@ export function BarberApp() {
           )
         })}
       </section>
+      </div>
     </AppShell>
   )
 }

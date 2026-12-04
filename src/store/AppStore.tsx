@@ -1,0 +1,753 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react'
+import { createInitialState, STORAGE_KEY } from '../data/seed'
+import { isValidMoroccoMobile, normalizePhone } from '../logic/phone'
+import {
+  estimateWait,
+  nextEligibleTicket,
+  peopleAheadForTicket,
+} from '../logic/queue'
+import type {
+  AppState,
+  ClientStep,
+  TicketPreference,
+  UserAccount,
+  UserRole,
+} from '../types'
+
+interface AppStoreValue {
+  state: AppState
+  session: UserAccount | null
+  loginWithPhone: (
+    phone: string,
+    name?: string,
+    expectedRole?: UserRole,
+  ) => { ok: true } | { ok: false; error: string }
+  logout: () => void
+  setClientStep: (step: ClientStep) => void
+  selectService: (serviceId: string) => void
+  selectPreference: (preference: TicketPreference) => void
+  selectUsualBarber: (barberId: string) => void
+  takeTicket: () => void
+  cancelMyTicket: () => void
+  dismissAlert: () => void
+  clearQueue: () => void
+  toggleRuleInfo: () => void
+  createBarberAccount: (input: {
+    name: string
+    phone: string
+  }) => { ok: true } | { ok: false; error: string }
+  setBarberActive: (barberId: string, active: boolean) => void
+  addWalkIn: (
+    label: string,
+    preference: TicketPreference,
+    barberId?: string,
+  ) => void
+  callNext: (barberId: string) => void
+  startService: (barberId: string) => void
+  finishService: (barberId: string) => void
+  markAbsentOrSkip: (ticketId: string) => void
+  setBarberWorkStatus: (
+    barberId: string,
+    workStatus: 'available' | 'off',
+  ) => void
+  notifyNextClient: (
+    barberId: string,
+  ) => { ok: true; clientLabel: string } | { ok: false; error: string }
+  clearAccountNotification: () => void
+}
+
+const AppStore = createContext<AppStoreValue | null>(null)
+
+function refreshWaitingEstimates(state: AppState): AppState {
+  const now = Date.now()
+  const tickets = state.tickets.map((t) => {
+    if (t.status !== 'waiting') return t
+    const est = estimateWait(
+      state,
+      t.preference,
+      t.serviceId,
+      t.preferredBarberId,
+      t.id,
+    )
+    return {
+      ...t,
+      estimateAnchorAt: now,
+      estimateMaxMinutes: est.canComeNow ? 0 : est.maxMinutes,
+    }
+  })
+  return { ...state, tickets, lastEstimateUpdatedAt: now }
+}
+
+function loadState(): AppState {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (!raw) return createInitialState()
+    const parsed = JSON.parse(raw) as AppState
+    if (!parsed?.salon || !Array.isArray(parsed.accounts)) {
+      return createInitialState()
+    }
+    return {
+      ...parsed,
+      alert: null,
+      notificationsByAccountId: parsed.notificationsByAccountId ?? {},
+      showRuleInfo: parsed.showRuleInfo ?? false,
+      tickets: (parsed.tickets ?? []).map((t) => ({
+        ...t,
+        comingSoonNotifiedAt: t.comingSoonNotifiedAt ?? null,
+        estimateAnchorAt: t.estimateAnchorAt ?? null,
+        estimateMaxMinutes: t.estimateMaxMinutes ?? null,
+      })),
+      barbers: (parsed.barbers ?? []).map((b) => ({
+        ...b,
+        serviceStartedAt: b.serviceStartedAt ?? null,
+        serviceDurationMinutes: b.serviceDurationMinutes ?? null,
+      })),
+    }
+  } catch {
+    return createInitialState()
+  }
+}
+
+function maybeAlertForClient(state: AppState): AppState {
+  if (!state.myTicketId || !state.sessionAccountId) return state
+  const session = state.accounts.find((a) => a.id === state.sessionAccountId)
+  if (!session || session.role !== 'client') return state
+
+  const mine = state.tickets.find((t) => t.id === state.myTicketId)
+  if (!mine || mine.status === 'cancelled' || mine.status === 'completed') {
+    return state
+  }
+
+  if (mine.status === 'called') {
+    return { ...state, alert: 'Votre tour approche — on vous appelle' }
+  }
+
+  if (mine.status === 'waiting') {
+    const ahead = peopleAheadForTicket(state.tickets, mine, state.barbers)
+    if (ahead === 0) {
+      return { ...state, alert: 'Votre tour approche' }
+    }
+  }
+  return state
+}
+
+export function AppProvider({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<AppState>(() => loadState())
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+  }, [state])
+
+  const session = useMemo(
+    () =>
+      state.accounts.find((a) => a.id === state.sessionAccountId && a.active) ??
+      null,
+    [state.accounts, state.sessionAccountId],
+  )
+
+  const loginWithPhone = useCallback(
+    (phone: string, name?: string, expectedRole?: UserRole) => {
+      const normalized = normalizePhone(phone)
+      if (!isValidMoroccoMobile(normalized)) {
+        return {
+          ok: false as const,
+          error: 'Entrez un numéro marocain valide (ex. 06XXXXXXXX).',
+        }
+      }
+
+      let error: string | null = null
+      setState((s) => {
+        const existing = s.accounts.find((a) => a.phone === normalized)
+
+        if (existing && !existing.active) {
+          error = 'Ce compte est désactivé. Contactez le gérant du salon.'
+          return s
+        }
+
+        if (existing) {
+          if (expectedRole && existing.role !== expectedRole) {
+            error =
+              expectedRole === 'admin'
+                ? 'Ce numéro n’est pas un compte gérant. Utilisez /admin avec le numéro admin.'
+                : expectedRole === 'barber'
+                  ? 'Ce numéro n’est pas un compte coiffeur. Demandez au gérant de vous créer un accès.'
+                  : 'Ce numéro appartient à un autre espace. Utilisez le bon lien (/client, /admin, /barber1).'
+            return s
+          }
+
+          const openTicket =
+            existing.role === 'client'
+              ? s.tickets.find(
+                  (t) =>
+                    t.clientAccountId === existing.id &&
+                    (t.status === 'waiting' ||
+                      t.status === 'called' ||
+                      t.status === 'in_service'),
+                )
+              : null
+          return {
+            ...s,
+            sessionAccountId: existing.id,
+            clientStep: openTicket ? 'ticket' : 'home',
+            alert: null,
+            myTicketId: openTicket?.id ?? null,
+          }
+        }
+
+        // Nouveau numéro : uniquement sur l’espace client
+        if (expectedRole && expectedRole !== 'client') {
+          error =
+            expectedRole === 'admin'
+              ? 'Aucun compte gérant pour ce numéro.'
+              : 'Aucun compte coiffeur pour ce numéro. Le gérant doit d’abord le créer.'
+          return s
+        }
+
+        const id = `acc-client-${Date.now()}`
+        const account: UserAccount = {
+          id,
+          phone: normalized,
+          name: name?.trim() || `Client ${normalized.slice(-4)}`,
+          role: 'client',
+          barberId: null,
+          active: true,
+          createdAt: Date.now(),
+        }
+        return {
+          ...s,
+          accounts: [...s.accounts, account],
+          sessionAccountId: id,
+          clientStep: 'home',
+          myTicketId: null,
+          selectedServiceId: null,
+          selectedPreference: null,
+          alert: null,
+        }
+      })
+
+      if (error) return { ok: false as const, error }
+      return { ok: true as const }
+    },
+    [],
+  )
+
+  const logout = useCallback(() => {
+    setState((s) => ({
+      ...s,
+      sessionAccountId: null,
+      alert: null,
+      clientStep: 'home',
+      selectedServiceId: null,
+      selectedPreference: null,
+    }))
+  }, [])
+
+  const setClientStep = useCallback((clientStep: ClientStep) => {
+    setState((s) => ({ ...s, clientStep }))
+  }, [])
+
+  const selectService = useCallback((serviceId: string) => {
+    setState((s) => ({
+      ...s,
+      selectedServiceId: serviceId,
+      selectedPreference: null,
+      clientStep: 'compare',
+    }))
+  }, [])
+
+  const selectPreference = useCallback((preference: TicketPreference) => {
+    setState((s) => ({ ...s, selectedPreference: preference }))
+  }, [])
+
+  const selectUsualBarber = useCallback((barberId: string) => {
+    setState((s) => ({ ...s, selectedUsualBarberId: barberId }))
+  }, [])
+
+  const takeTicket = useCallback(() => {
+    setState((s) => {
+      const account = s.accounts.find((a) => a.id === s.sessionAccountId)
+      if (
+        !account ||
+        account.role !== 'client' ||
+        !s.selectedServiceId ||
+        !s.selectedPreference
+      ) {
+        return s
+      }
+
+      const preferredBarberId =
+        s.selectedPreference === 'usual'
+          ? (s.selectedUsualBarberId ??
+            s.barbers.find((b) => b.active)?.id ??
+            null)
+          : null
+      if (s.selectedPreference === 'usual' && !preferredBarberId) return s
+
+      const id = `t-mine-${Date.now()}`
+      const ticket = {
+        id,
+        label: account.name,
+        phone: account.phone,
+        serviceId: s.selectedServiceId,
+        preference: s.selectedPreference,
+        preferredBarberId,
+        assignedBarberId: null,
+        status: 'waiting' as const,
+        source: 'app' as const,
+        createdAt: Date.now(),
+        clientAccountId: account.id,
+        comingSoonNotifiedAt: null,
+        estimateAnchorAt: null,
+        estimateMaxMinutes: null,
+      }
+
+      let next = refreshWaitingEstimates({
+        ...s,
+        tickets: [...s.tickets, ticket],
+        myTicketId: id,
+        clientStep: 'ticket',
+        alert: null,
+      })
+
+      const estimate = estimateWait(
+        next,
+        ticket.preference,
+        ticket.serviceId,
+        ticket.preferredBarberId,
+        ticket.id,
+      )
+      if (estimate.canComeNow) {
+        next = { ...next, alert: 'Vous pouvez venir maintenant' }
+      } else {
+        next = maybeAlertForClient(next)
+      }
+      return next
+    })
+  }, [])
+
+  const cancelMyTicket = useCallback(() => {
+    setState((s) => {
+      if (!s.myTicketId) return s
+      const tickets = s.tickets.map((t) =>
+        t.id === s.myTicketId
+          ? { ...t, status: 'cancelled' as const, assignedBarberId: null }
+          : t,
+      )
+      return refreshWaitingEstimates({
+        ...s,
+        tickets,
+        clientStep: 'done',
+        alert: null,
+      })
+    })
+  }, [])
+
+  const dismissAlert = useCallback(() => {
+    setState((s) => ({ ...s, alert: null }))
+  }, [])
+
+  const clearQueue = useCallback(() => {
+    setState((s) => {
+      const barbers = s.barbers.map((b) => ({
+        ...b,
+        workStatus: b.active ? ('available' as const) : ('off' as const),
+        remainingMinutes: 0,
+        serviceStartedAt: null,
+        serviceDurationMinutes: null,
+        currentTicketId: null,
+      }))
+      return {
+        ...s,
+        tickets: [],
+        myTicketId: null,
+        alert: null,
+        notificationsByAccountId: {},
+        lastEstimateUpdatedAt: Date.now(),
+        barbers,
+        clientStep: 'home',
+        selectedServiceId: null,
+        selectedPreference: null,
+      }
+    })
+  }, [])
+
+  const toggleRuleInfo = useCallback(() => {
+    setState((s) => ({ ...s, showRuleInfo: !s.showRuleInfo }))
+  }, [])
+
+  const createBarberAccount = useCallback(
+    (input: { name: string; phone: string }) => {
+      const phone = normalizePhone(input.phone)
+      const name = input.name.trim()
+      if (!name) {
+        return { ok: false as const, error: 'Le nom du coiffeur est requis.' }
+      }
+      if (!isValidMoroccoMobile(phone)) {
+        return {
+          ok: false as const,
+          error: 'Numéro invalide. Exemple : 06XXXXXXXX',
+        }
+      }
+
+      let error: string | null = null
+      setState((s) => {
+        if (s.accounts.some((a) => a.phone === phone)) {
+          error = 'Ce numéro est déjà utilisé.'
+          return s
+        }
+        const barberId = `barber-${Date.now()}`
+        const accountId = `acc-barber-${Date.now()}`
+        return {
+          ...s,
+          accounts: [
+            ...s.accounts,
+            {
+              id: accountId,
+              phone,
+              name,
+              role: 'barber',
+              barberId,
+              active: true,
+              createdAt: Date.now(),
+            },
+          ],
+          barbers: [
+            ...s.barbers,
+            {
+              id: barberId,
+              name,
+              phone,
+              accountId,
+              workStatus: 'available',
+              remainingMinutes: 0,
+              serviceStartedAt: null,
+              serviceDurationMinutes: null,
+              currentTicketId: null,
+              active: true,
+            },
+          ],
+        }
+      })
+      if (error) return { ok: false as const, error }
+      return { ok: true as const }
+    },
+    [],
+  )
+
+  const setBarberActive = useCallback((barberId: string, active: boolean) => {
+    setState((s) => ({
+      ...s,
+      barbers: s.barbers.map((b) =>
+        b.id === barberId
+          ? {
+              ...b,
+              active,
+              workStatus: active ? (b.workStatus === 'off' ? 'available' : b.workStatus) : 'off',
+              remainingMinutes: active ? b.remainingMinutes : 0,
+              currentTicketId: active ? b.currentTicketId : null,
+            }
+          : b,
+      ),
+      accounts: s.accounts.map((a) =>
+        a.barberId === barberId ? { ...a, active } : a,
+      ),
+    }))
+  }, [])
+
+  const addWalkIn = useCallback(
+    (label: string, preference: TicketPreference, barberId?: string) => {
+      setState((s) => {
+        const id = `t-walkin-${Date.now()}`
+        const ticket = {
+          id,
+          label: label.trim() || 'Walk-in',
+          phone: null,
+          serviceId: 'coupe-homme',
+          preference,
+          preferredBarberId:
+            preference === 'usual'
+              ? (barberId ?? s.barbers.find((b) => b.active)?.id ?? null)
+              : null,
+          assignedBarberId: null,
+          status: 'waiting' as const,
+          source: 'walkin' as const,
+          createdAt: Date.now(),
+          clientAccountId: null,
+          comingSoonNotifiedAt: null,
+          estimateAnchorAt: null,
+          estimateMaxMinutes: null,
+        }
+        return maybeAlertForClient(
+          refreshWaitingEstimates({ ...s, tickets: [...s.tickets, ticket] }),
+        )
+      })
+    },
+    [],
+  )
+
+  const callNext = useCallback((barberId: string) => {
+    setState((s) => {
+      const barber = s.barbers.find((b) => b.id === barberId)
+      if (!barber || barber.workStatus !== 'available' || !barber.active) {
+        return s
+      }
+      const next = nextEligibleTicket(s.tickets, barberId)
+      if (!next) return s
+      const tickets = s.tickets.map((t) =>
+        t.id === next.id
+          ? { ...t, status: 'called' as const, assignedBarberId: barberId }
+          : t,
+      )
+      return maybeAlertForClient(refreshWaitingEstimates({ ...s, tickets }))
+    })
+  }, [])
+
+  const startService = useCallback((barberId: string) => {
+    setState((s) => {
+      const called = s.tickets.find(
+        (t) => t.status === 'called' && t.assignedBarberId === barberId,
+      )
+      if (!called) return s
+      const duration =
+        s.services.find((x) => x.id === called.serviceId)?.durationMinutes ?? 25
+      const startedAt = Date.now()
+      const tickets = s.tickets.map((t) =>
+        t.id === called.id ? { ...t, status: 'in_service' as const } : t,
+      )
+      const barbers = s.barbers.map((b) =>
+        b.id === barberId
+          ? {
+              ...b,
+              workStatus: 'serving' as const,
+              remainingMinutes: duration,
+              serviceStartedAt: startedAt,
+              serviceDurationMinutes: duration,
+              currentTicketId: called.id,
+            }
+          : b,
+      )
+      let next = refreshWaitingEstimates({ ...s, tickets, barbers })
+      if (called.id === s.myTicketId) {
+        next = { ...next, alert: null, clientStep: 'ticket' }
+      }
+      return maybeAlertForClient(next)
+    })
+  }, [])
+
+  const finishService = useCallback((barberId: string) => {
+    setState((s) => {
+      const barber = s.barbers.find((b) => b.id === barberId)
+      if (!barber?.currentTicketId) return s
+      const finishedId = barber.currentTicketId
+      const tickets = s.tickets.map((t) =>
+        t.id === finishedId ? { ...t, status: 'completed' as const } : t,
+      )
+      const barbers = s.barbers.map((b) =>
+        b.id === barberId
+          ? {
+              ...b,
+              workStatus: 'available' as const,
+              remainingMinutes: 0,
+              serviceStartedAt: null,
+              serviceDurationMinutes: null,
+              currentTicketId: null,
+            }
+          : b,
+      )
+      let next = refreshWaitingEstimates({ ...s, tickets, barbers })
+      if (finishedId === s.myTicketId) {
+        next = {
+          ...next,
+          clientStep: 'done',
+          alert: null,
+          myTicketId: finishedId,
+        }
+      }
+      return maybeAlertForClient(next)
+    })
+  }, [])
+
+  const markAbsentOrSkip = useCallback((ticketId: string) => {
+    setState((s) => {
+      const ticket = s.tickets.find((t) => t.id === ticketId)
+      if (!ticket) return s
+      const tickets = s.tickets.map((t) =>
+        t.id === ticketId
+          ? { ...t, status: 'absent' as const, assignedBarberId: null }
+          : t,
+      )
+      const barbers = s.barbers.map((b) =>
+        b.currentTicketId === ticketId
+          ? {
+              ...b,
+              workStatus: 'available' as const,
+              remainingMinutes: 0,
+              serviceStartedAt: null,
+              serviceDurationMinutes: null,
+              currentTicketId: null,
+            }
+          : b,
+      )
+      let next = refreshWaitingEstimates({ ...s, tickets, barbers })
+      if (ticketId === s.myTicketId) {
+        next = { ...next, clientStep: 'done', alert: null }
+      }
+      return maybeAlertForClient(next)
+    })
+  }, [])
+
+  const setBarberWorkStatus = useCallback(
+    (barberId: string, workStatus: 'available' | 'off') => {
+      setState((s) => {
+        const barber = s.barbers.find((b) => b.id === barberId)
+        if (!barber || barber.workStatus === 'serving') return s
+        return {
+          ...s,
+          barbers: s.barbers.map((b) =>
+            b.id === barberId
+              ? {
+                  ...b,
+                  workStatus,
+                  remainingMinutes: 0,
+                  serviceStartedAt: null,
+                  serviceDurationMinutes: null,
+                  currentTicketId: null,
+                }
+              : b,
+          ),
+        }
+      })
+    },
+    [],
+  )
+
+  const notifyNextClient = useCallback((barberId: string) => {
+    let result:
+      | { ok: true; clientLabel: string }
+      | { ok: false; error: string } = {
+      ok: false,
+      error: 'Aucun prochain client à prévenir.',
+    }
+
+    setState((s) => {
+      const barber = s.barbers.find((b) => b.id === barberId)
+      if (!barber?.active) {
+        result = { ok: false, error: 'Coiffeur introuvable.' }
+        return s
+      }
+
+      const next = nextEligibleTicket(s.tickets, barberId)
+      if (!next) {
+        result = { ok: false, error: 'Aucun prochain client dans votre file.' }
+        return s
+      }
+
+      const message = 'Votre tour approche — préparez-vous.'
+
+      const tickets = s.tickets.map((t) =>
+        t.id === next.id
+          ? { ...t, comingSoonNotifiedAt: Date.now() }
+          : t,
+      )
+
+      const notificationsByAccountId = { ...s.notificationsByAccountId }
+      if (next.clientAccountId) {
+        notificationsByAccountId[next.clientAccountId] = message
+      }
+
+      const alert =
+        next.id === s.myTicketId ||
+        (s.sessionAccountId && next.clientAccountId === s.sessionAccountId)
+          ? message
+          : s.alert
+
+      result = { ok: true, clientLabel: next.label }
+      return {
+        ...s,
+        tickets,
+        notificationsByAccountId,
+        alert,
+      }
+    })
+
+    return result
+  }, [])
+
+  const clearAccountNotification = useCallback(() => {
+    setState((s) => {
+      if (!s.sessionAccountId) return { ...s, alert: null }
+      const notificationsByAccountId = { ...s.notificationsByAccountId }
+      delete notificationsByAccountId[s.sessionAccountId]
+      return { ...s, alert: null, notificationsByAccountId }
+    })
+  }, [])
+
+  const value = useMemo(
+    () => ({
+      state,
+      session,
+      loginWithPhone,
+      logout,
+      setClientStep,
+      selectService,
+      selectPreference,
+      selectUsualBarber,
+      takeTicket,
+      cancelMyTicket,
+      dismissAlert,
+      clearQueue,
+      toggleRuleInfo,
+      createBarberAccount,
+      setBarberActive,
+      addWalkIn,
+      callNext,
+      startService,
+      finishService,
+      markAbsentOrSkip,
+      setBarberWorkStatus,
+      notifyNextClient,
+      clearAccountNotification,
+    }),
+    [
+      state,
+      session,
+      loginWithPhone,
+      logout,
+      setClientStep,
+      selectService,
+      selectPreference,
+      selectUsualBarber,
+      takeTicket,
+      cancelMyTicket,
+      dismissAlert,
+      clearQueue,
+      toggleRuleInfo,
+      createBarberAccount,
+      setBarberActive,
+      addWalkIn,
+      callNext,
+      startService,
+      finishService,
+      markAbsentOrSkip,
+      setBarberWorkStatus,
+      notifyNextClient,
+      clearAccountNotification,
+    ],
+  )
+
+  return <AppStore.Provider value={value}>{children}</AppStore.Provider>
+}
+
+export function useApp() {
+  const ctx = useContext(AppStore)
+  if (!ctx) throw new Error('useApp must be used within AppProvider')
+  return ctx
+}

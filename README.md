@@ -34,3 +34,8 @@ npm run preview
 ```
 
 SPA ready : `public/_redirects` (Netlify) + `vercel.json`.
+
+## Google Sheet (registre)
+
+Voir [GOOGLE_SHEETS.md](./GOOGLE_SHEETS.md).  
+Dans `/admin` → collez l’URL Web App → chaque action est listée (Clients, Barbers, Tickets, ActivityLog).

@@ -14,6 +14,14 @@ import {
   nextEligibleTicket,
   peopleAheadForTicket,
 } from '../logic/queue'
+import {
+  loadSheetsConfig,
+  pingSheets,
+  queueSheetsSync,
+  saveSheetsConfig,
+  syncStateToSheets,
+  type SheetActivityEvent,
+} from '../services/googleSheets'
 import type {
   AppState,
   ClientStep,
@@ -21,6 +29,16 @@ import type {
   UserAccount,
   UserRole,
 } from '../types'
+
+function track(
+  state: AppState,
+  event: Omit<SheetActivityEvent, 'actor'>,
+): AppState {
+  const actor =
+    state.accounts.find((a) => a.id === state.sessionAccountId) ?? null
+  queueSheetsSync(state, { ...event, actor })
+  return state
+}
 
 interface AppStoreValue {
   state: AppState
@@ -62,6 +80,10 @@ interface AppStoreValue {
     barberId: string,
   ) => { ok: true; clientLabel: string } | { ok: false; error: string }
   clearAccountNotification: () => void
+  configureSheetsUrl: (
+    url: string,
+  ) => Promise<{ ok: true } | { ok: false; error: string }>
+  syncNow: () => Promise<{ ok: true } | { ok: false; error: string }>
 }
 
 const AppStore = createContext<AppStoreValue | null>(null)
@@ -193,13 +215,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
                       t.status === 'in_service'),
                 )
               : null
-          return {
-            ...s,
-            sessionAccountId: existing.id,
-            clientStep: openTicket ? 'ticket' : 'home',
-            alert: null,
-            myTicketId: openTicket?.id ?? null,
-          }
+          return track(
+            {
+              ...s,
+              sessionAccountId: existing.id,
+              clientStep: openTicket ? 'ticket' : 'home',
+              alert: null,
+              myTicketId: openTicket?.id ?? null,
+            },
+            {
+              event: 'login',
+              summary: `Connexion ${existing.role} · ${existing.name}`,
+              entityType: 'account',
+              entityId: existing.id,
+            },
+          )
         }
 
         // Nouveau numéro : uniquement sur l’espace client
@@ -221,16 +251,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
           active: true,
           createdAt: Date.now(),
         }
-        return {
-          ...s,
-          accounts: [...s.accounts, account],
-          sessionAccountId: id,
-          clientStep: 'home',
-          myTicketId: null,
-          selectedServiceId: null,
-          selectedPreference: null,
-          alert: null,
-        }
+        return track(
+          {
+            ...s,
+            accounts: [...s.accounts, account],
+            sessionAccountId: id,
+            clientStep: 'home',
+            myTicketId: null,
+            selectedServiceId: null,
+            selectedPreference: null,
+            alert: null,
+          },
+          {
+            event: 'client_registered',
+            summary: `Nouveau client · ${account.name} · ${account.phone}`,
+            entityType: 'account',
+            entityId: id,
+          },
+        )
       })
 
       if (error) return { ok: false as const, error }
@@ -240,14 +278,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
   )
 
   const logout = useCallback(() => {
-    setState((s) => ({
-      ...s,
-      sessionAccountId: null,
-      alert: null,
-      clientStep: 'home',
-      selectedServiceId: null,
-      selectedPreference: null,
-    }))
+    setState((s) => {
+      const actor = s.accounts.find((a) => a.id === s.sessionAccountId)
+      const next = {
+        ...s,
+        sessionAccountId: null,
+        alert: null,
+        clientStep: 'home' as const,
+        selectedServiceId: null,
+        selectedPreference: null,
+      }
+      if (actor) {
+        queueSheetsSync(next, {
+          event: 'logout',
+          summary: `Déconnexion · ${actor.name}`,
+          entityType: 'account',
+          entityId: actor.id,
+          actor,
+        })
+      }
+      return next
+    })
   }, [])
 
   const setClientStep = useCallback((clientStep: ClientStep) => {
@@ -329,24 +380,38 @@ export function AppProvider({ children }: { children: ReactNode }) {
       } else {
         next = maybeAlertForClient(next)
       }
-      return next
+      return track(next, {
+        event: 'ticket_created',
+        summary: `Ticket pris · ${account.name} · ${ticket.preference}`,
+        entityType: 'ticket',
+        entityId: id,
+      })
     })
   }, [])
 
   const cancelMyTicket = useCallback(() => {
     setState((s) => {
       if (!s.myTicketId) return s
+      const ticketId = s.myTicketId
       const tickets = s.tickets.map((t) =>
-        t.id === s.myTicketId
+        t.id === ticketId
           ? { ...t, status: 'cancelled' as const, assignedBarberId: null }
           : t,
       )
-      return refreshWaitingEstimates({
-        ...s,
-        tickets,
-        clientStep: 'done',
-        alert: null,
-      })
+      return track(
+        refreshWaitingEstimates({
+          ...s,
+          tickets,
+          clientStep: 'done',
+          alert: null,
+        }),
+        {
+          event: 'ticket_cancelled',
+          summary: 'Ticket annulé par le client',
+          entityType: 'ticket',
+          entityId: ticketId,
+        },
+      )
     })
   }, [])
 
@@ -364,18 +429,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
         serviceDurationMinutes: null,
         currentTicketId: null,
       }))
-      return {
-        ...s,
-        tickets: [],
-        myTicketId: null,
-        alert: null,
-        notificationsByAccountId: {},
-        lastEstimateUpdatedAt: Date.now(),
-        barbers,
-        clientStep: 'home',
-        selectedServiceId: null,
-        selectedPreference: null,
-      }
+      return track(
+        {
+          ...s,
+          tickets: [],
+          myTicketId: null,
+          alert: null,
+          notificationsByAccountId: {},
+          lastEstimateUpdatedAt: Date.now(),
+          barbers,
+          clientStep: 'home',
+          selectedServiceId: null,
+          selectedPreference: null,
+        },
+        {
+          event: 'queue_cleared',
+          summary: 'File vidée par l’admin',
+          entityType: 'queue',
+        },
+      )
     })
   }, [])
 
@@ -405,36 +477,44 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }
         const barberId = `barber-${Date.now()}`
         const accountId = `acc-barber-${Date.now()}`
-        return {
-          ...s,
-          accounts: [
-            ...s.accounts,
-            {
-              id: accountId,
-              phone,
-              name,
-              role: 'barber',
-              barberId,
-              active: true,
-              createdAt: Date.now(),
-            },
-          ],
-          barbers: [
-            ...s.barbers,
-            {
-              id: barberId,
-              name,
-              phone,
-              accountId,
-              workStatus: 'available',
-              remainingMinutes: 0,
-              serviceStartedAt: null,
-              serviceDurationMinutes: null,
-              currentTicketId: null,
-              active: true,
-            },
-          ],
-        }
+        return track(
+          {
+            ...s,
+            accounts: [
+              ...s.accounts,
+              {
+                id: accountId,
+                phone,
+                name,
+                role: 'barber',
+                barberId,
+                active: true,
+                createdAt: Date.now(),
+              },
+            ],
+            barbers: [
+              ...s.barbers,
+              {
+                id: barberId,
+                name,
+                phone,
+                accountId,
+                workStatus: 'available',
+                remainingMinutes: 0,
+                serviceStartedAt: null,
+                serviceDurationMinutes: null,
+                currentTicketId: null,
+                active: true,
+              },
+            ],
+          },
+          {
+            event: 'barber_created',
+            summary: `Coiffeur créé · ${name} · ${phone}`,
+            entityType: 'barber',
+            entityId: barberId,
+          },
+        )
       })
       if (error) return { ok: false as const, error }
       return { ok: true as const }
@@ -443,23 +523,38 @@ export function AppProvider({ children }: { children: ReactNode }) {
   )
 
   const setBarberActive = useCallback((barberId: string, active: boolean) => {
-    setState((s) => ({
-      ...s,
-      barbers: s.barbers.map((b) =>
-        b.id === barberId
-          ? {
-              ...b,
-              active,
-              workStatus: active ? (b.workStatus === 'off' ? 'available' : b.workStatus) : 'off',
-              remainingMinutes: active ? b.remainingMinutes : 0,
-              currentTicketId: active ? b.currentTicketId : null,
-            }
-          : b,
-      ),
-      accounts: s.accounts.map((a) =>
-        a.barberId === barberId ? { ...a, active } : a,
-      ),
-    }))
+    setState((s) => {
+      const barber = s.barbers.find((b) => b.id === barberId)
+      return track(
+        {
+          ...s,
+          barbers: s.barbers.map((b) =>
+            b.id === barberId
+              ? {
+                  ...b,
+                  active,
+                  workStatus: active
+                    ? b.workStatus === 'off'
+                      ? 'available'
+                      : b.workStatus
+                    : 'off',
+                  remainingMinutes: active ? b.remainingMinutes : 0,
+                  currentTicketId: active ? b.currentTicketId : null,
+                }
+              : b,
+          ),
+          accounts: s.accounts.map((a) =>
+            a.barberId === barberId ? { ...a, active } : a,
+          ),
+        },
+        {
+          event: active ? 'barber_activated' : 'barber_deactivated',
+          summary: `${active ? 'Activation' : 'Désactivation'} · ${barber?.name ?? barberId}`,
+          entityType: 'barber',
+          entityId: barberId,
+        },
+      )
+    })
   }, [])
 
   const addWalkIn = useCallback(
@@ -485,8 +580,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
           estimateAnchorAt: null,
           estimateMaxMinutes: null,
         }
-        return maybeAlertForClient(
-          refreshWaitingEstimates({ ...s, tickets: [...s.tickets, ticket] }),
+        return track(
+          maybeAlertForClient(
+            refreshWaitingEstimates({ ...s, tickets: [...s.tickets, ticket] }),
+          ),
+          {
+            event: 'walkin_added',
+            summary: `Walk-in ajouté · ${ticket.label}`,
+            entityType: 'ticket',
+            entityId: id,
+          },
         )
       })
     },
@@ -499,14 +602,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (!barber || barber.workStatus !== 'available' || !barber.active) {
         return s
       }
-      const next = nextEligibleTicket(s.tickets, barberId)
-      if (!next) return s
+      const nextTicket = nextEligibleTicket(s.tickets, barberId)
+      if (!nextTicket) return s
       const tickets = s.tickets.map((t) =>
-        t.id === next.id
+        t.id === nextTicket.id
           ? { ...t, status: 'called' as const, assignedBarberId: barberId }
           : t,
       )
-      return maybeAlertForClient(refreshWaitingEstimates({ ...s, tickets }))
+      return track(
+        maybeAlertForClient(refreshWaitingEstimates({ ...s, tickets })),
+        {
+          event: 'client_called',
+          summary: `${barber.name} appelle · ${nextTicket.label}`,
+          entityType: 'ticket',
+          entityId: nextTicket.id,
+        },
+      )
     })
   }, [])
 
@@ -538,7 +649,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (called.id === s.myTicketId) {
         next = { ...next, alert: null, clientStep: 'ticket' }
       }
-      return maybeAlertForClient(next)
+      return track(maybeAlertForClient(next), {
+        event: 'service_started',
+        summary: `Service démarré · ${called.label}`,
+        entityType: 'ticket',
+        entityId: called.id,
+      })
     })
   }, [])
 
@@ -547,6 +663,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const barber = s.barbers.find((b) => b.id === barberId)
       if (!barber?.currentTicketId) return s
       const finishedId = barber.currentTicketId
+      const finished = s.tickets.find((t) => t.id === finishedId)
       const tickets = s.tickets.map((t) =>
         t.id === finishedId ? { ...t, status: 'completed' as const } : t,
       )
@@ -571,7 +688,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
           myTicketId: finishedId,
         }
       }
-      return maybeAlertForClient(next)
+      return track(maybeAlertForClient(next), {
+        event: 'service_finished',
+        summary: `Service terminé · ${finished?.label ?? finishedId}`,
+        entityType: 'ticket',
+        entityId: finishedId,
+      })
     })
   }, [])
 
@@ -600,7 +722,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (ticketId === s.myTicketId) {
         next = { ...next, clientStep: 'done', alert: null }
       }
-      return maybeAlertForClient(next)
+      return track(maybeAlertForClient(next), {
+        event: 'ticket_absent',
+        summary: `Client absent / retiré · ${ticket.label}`,
+        entityType: 'ticket',
+        entityId: ticketId,
+      })
     })
   }, [])
 
@@ -609,21 +736,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setState((s) => {
         const barber = s.barbers.find((b) => b.id === barberId)
         if (!barber || barber.workStatus === 'serving') return s
-        return {
-          ...s,
-          barbers: s.barbers.map((b) =>
-            b.id === barberId
-              ? {
-                  ...b,
-                  workStatus,
-                  remainingMinutes: 0,
-                  serviceStartedAt: null,
-                  serviceDurationMinutes: null,
-                  currentTicketId: null,
-                }
-              : b,
-          ),
-        }
+        return track(
+          {
+            ...s,
+            barbers: s.barbers.map((b) =>
+              b.id === barberId
+                ? {
+                    ...b,
+                    workStatus,
+                    remainingMinutes: 0,
+                    serviceStartedAt: null,
+                    serviceDurationMinutes: null,
+                    currentTicketId: null,
+                  }
+                : b,
+            ),
+          },
+          {
+            event: workStatus === 'available' ? 'barber_available' : 'barber_pause',
+            summary: `${barber.name} · ${workStatus === 'available' ? 'disponible' : 'pause'}`,
+            entityType: 'barber',
+            entityId: barberId,
+          },
+        )
       })
     },
     [],
@@ -670,12 +805,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
           : s.alert
 
       result = { ok: true, clientLabel: next.label }
-      return {
-        ...s,
-        tickets,
-        notificationsByAccountId,
-        alert,
-      }
+      return track(
+        {
+          ...s,
+          tickets,
+          notificationsByAccountId,
+          alert,
+        },
+        {
+          event: 'client_notified',
+          summary: `Notification envoyée · ${next.label}`,
+          entityType: 'ticket',
+          entityId: next.id,
+        },
+      )
     })
 
     return result
@@ -689,6 +832,47 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return { ...s, alert: null, notificationsByAccountId }
     })
   }, [])
+
+  const configureSheetsUrl = useCallback(async (url: string) => {
+    const trimmed = url.trim()
+    if (!trimmed) {
+      return { ok: false as const, error: 'Collez l’URL du Web App Google.' }
+    }
+    try {
+      const ping = await pingSheets(trimmed)
+      if (!ping.ok) {
+        return {
+          ok: false as const,
+          error: ping.error || 'Impossible de joindre le Web App.',
+        }
+      }
+      const prev = loadSheetsConfig()
+      saveSheetsConfig({
+        ...prev,
+        webAppUrl: trimmed,
+        lastError: null,
+        lastOkAt: Date.now(),
+      })
+      window.dispatchEvent(new CustomEvent('avantmoi-sheets-config'))
+      return { ok: true as const }
+    } catch (err) {
+      return {
+        ok: false as const,
+        error: err instanceof Error ? err.message : String(err),
+      }
+    }
+  }, [])
+
+  const syncNow = useCallback(async () => {
+    const result = await syncStateToSheets(state, {
+      event: 'manual_sync',
+      summary: 'Synchronisation manuelle admin',
+      actor: session,
+    })
+    return result.ok
+      ? { ok: true as const }
+      : { ok: false as const, error: result.error || 'Échec sync' }
+  }, [state, session])
 
   const value = useMemo(
     () => ({
@@ -715,6 +899,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setBarberWorkStatus,
       notifyNextClient,
       clearAccountNotification,
+      configureSheetsUrl,
+      syncNow,
     }),
     [
       state,
@@ -740,6 +926,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setBarberWorkStatus,
       notifyNextClient,
       clearAccountNotification,
+      configureSheetsUrl,
+      syncNow,
     ],
   )
 

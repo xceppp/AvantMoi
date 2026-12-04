@@ -548,6 +548,12 @@ h3 {
   line-height: 1.45;
 }
 
+.rule-box summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--ink);
+}
+
 .muted {
   color: var(--muted);
 }

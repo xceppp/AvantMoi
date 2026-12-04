@@ -2,6 +2,10 @@ import type { AppState, UserAccount, UserRole } from '../types'
 
 export const SHEETS_CONFIG_KEY = 'avantmoi-sheets-config'
 
+/** URL Web App Google Sheet (AvantMoi) */
+export const DEFAULT_SHEETS_URL =
+  'https://script.google.com/macros/s/AKfycbyskU-hZGXwEm_ZujFbZEPQo23rpOpZk5P-O8zkx4HwQHHem7Uvca3frGbp1L4CLYTN/exec'
+
 export interface SheetsConfig {
   webAppUrl: string
   lastSyncAt: number | null
@@ -19,13 +23,16 @@ export interface SheetActivityEvent {
 }
 
 export function loadSheetsConfig(): SheetsConfig {
-  const fromEnv = (import.meta.env.VITE_GOOGLE_SHEETS_URL as string | undefined)?.trim()
+  const fromEnv = (
+    import.meta.env.VITE_GOOGLE_SHEETS_URL as string | undefined
+  )?.trim()
+  const fallback = fromEnv || DEFAULT_SHEETS_URL
   try {
     const raw = localStorage.getItem(SHEETS_CONFIG_KEY)
     if (raw) {
       const parsed = JSON.parse(raw) as SheetsConfig
       return {
-        webAppUrl: parsed.webAppUrl || fromEnv || '',
+        webAppUrl: parsed.webAppUrl || fallback,
         lastSyncAt: parsed.lastSyncAt ?? null,
         lastError: parsed.lastError ?? null,
         lastOkAt: parsed.lastOkAt ?? null,
@@ -35,7 +42,7 @@ export function loadSheetsConfig(): SheetsConfig {
     /* ignore */
   }
   return {
-    webAppUrl: fromEnv || '',
+    webAppUrl: fallback,
     lastSyncAt: null,
     lastError: null,
     lastOkAt: null,

@@ -1,20 +1,54 @@
-import { useEffect, useState } from 'react'
-import { loadSheetsConfig, type SheetsConfig } from '../../services/googleSheets'
+import { useEffect, useRef, useState } from 'react'
+import {
+  DEFAULT_SHEETS_URL,
+  loadSheetsConfig,
+  type SheetsConfig,
+} from '../../services/googleSheets'
 import { useApp } from '../../store/AppStore'
 
 export function SheetsConnect() {
   const { configureSheetsUrl, syncNow } = useApp()
   const [config, setConfig] = useState<SheetsConfig>(() => loadSheetsConfig())
-  const [url, setUrl] = useState(config.webAppUrl)
+  const [url, setUrl] = useState(config.webAppUrl || DEFAULT_SHEETS_URL)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const autoDone = useRef(false)
 
   useEffect(() => {
-    const refresh = () => setConfig(loadSheetsConfig())
+    const refresh = () => {
+      const next = loadSheetsConfig()
+      setConfig(next)
+      if (next.webAppUrl) setUrl(next.webAppUrl)
+    }
     window.addEventListener('avantmoi-sheets-config', refresh)
     return () => window.removeEventListener('avantmoi-sheets-config', refresh)
   }, [])
+
+  // Auto-connect + first sync with the integrated Sheet URL
+  useEffect(() => {
+    if (autoDone.current) return
+    autoDone.current = true
+    const target = loadSheetsConfig().webAppUrl || DEFAULT_SHEETS_URL
+    setUrl(target)
+    setBusy(true)
+    void (async () => {
+      const linked = await configureSheetsUrl(target)
+      if (!linked.ok) {
+        setError(linked.error)
+        setBusy(false)
+        return
+      }
+      const synced = await syncNow()
+      setConfig(loadSheetsConfig())
+      setBusy(false)
+      if (!synced.ok) {
+        setError(synced.error)
+        return
+      }
+      setMessage('Google Sheet lié et synchronisé.')
+    })()
+  }, [configureSheetsUrl, syncNow])
 
   async function onSave(e: React.FormEvent) {
     e.preventDefault()

@@ -2,6 +2,11 @@
 
 Tout ce qui se passe dans l’app (clients, coiffeurs, tickets, ajouts/suppressions, journal) est synchronisé vers une Google Sheet.
 
+**URL déjà intégrée dans l’app :**  
+https://script.google.com/macros/s/AKfycbyskU-hZGXwEm_ZujFbZEPQo23rpOpZk5P-O8zkx4HwQHHem7Uvca3frGbp1L4CLYTN/exec
+
+À l’ouverture de `/admin`, l’app se connecte et synchronise automatiquement.
+
 ## Onglets créés automatiquement
 
 | Onglet | Contenu |

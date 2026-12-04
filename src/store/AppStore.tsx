@@ -34,6 +34,7 @@ import type {
   AppState,
   ClientLocation,
   ClientStep,
+  DirectoryShop,
   ShopBrowse,
   TicketPreference,
   UserAccount,
@@ -70,6 +71,7 @@ interface AppStoreValue {
   toggleFavorite: (shopId: string) => void
   setShopBrowse: (browse: ShopBrowse) => void
   setClientLocation: (location: ClientLocation) => void
+  setDirectory: (shops: DirectoryShop[]) => void
   focusMyTicket: () => void
   dismissAlert: () => void
   clearQueue: () => void
@@ -187,7 +189,15 @@ function loadState(): AppState {
       places,
       favoriteShopIds: parsed.favoriteShopIds ?? [],
       selectedShopId,
-      clientLocation: parsed.clientLocation ?? null,
+      clientLocation: parsed.clientLocation?.exact
+        ? {
+            ...parsed.clientLocation,
+            label: parsed.clientLocation.label || 'Votre position',
+          }
+        : parsed.clientLocation?.label
+          ? parsed.clientLocation
+          : null,
+      directory: parsed.directory ?? [],
       shopBrowse: parsed.shopBrowse ?? 'nearby',
       clientStep,
       sessionAccountId:
@@ -540,6 +550,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const setClientLocation = useCallback((clientLocation: ClientLocation) => {
     setState((s) => ({ ...s, clientLocation }))
+  }, [])
+
+  const setDirectory = useCallback((shops: DirectoryShop[]) => {
+    setState((s) => {
+      const kept = s.directory.filter(
+        (shop) =>
+          s.favoriteShopIds.includes(shop.id) &&
+          !shops.some((next) => next.id === shop.id),
+      )
+      return { ...s, directory: [...shops, ...kept] }
+    })
   }, [])
 
   const focusMyTicket = useCallback(() => {
@@ -1042,6 +1063,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       toggleFavorite,
       setShopBrowse,
       setClientLocation,
+      setDirectory,
       focusMyTicket,
       dismissAlert,
       clearQueue,
@@ -1075,6 +1097,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       toggleFavorite,
       setShopBrowse,
       setClientLocation,
+      setDirectory,
       focusMyTicket,
       dismissAlert,
       clearQueue,

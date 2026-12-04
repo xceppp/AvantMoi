@@ -1,4 +1,3 @@
-import { MEKNES_CENTER } from '../../data/shops'
 import { distanceKm, formatDistance } from '../../logic/geo'
 import {
   resolveFloor,
@@ -39,13 +38,13 @@ export function ShopBar() {
   const { state, leaveShop, toggleFavorite, enterShop } = useApp()
   const listed = visibleShops(state)
   const selected = resolveFloor(state, state.selectedShopId)
-  const origin = state.clientLocation ?? MEKNES_CENTER
+  const origin = state.clientLocation
   const shops =
     selected && !listed.some((shop) => shop.id === selected.id)
       ? [
           {
             ...selected,
-            km: distanceKm(origin, selected),
+            km: origin ? distanceKm(origin, selected) : 0,
             statusLabel: shopStatusLabel(selected),
             tone: shopTone(selected),
           },
@@ -58,7 +57,9 @@ export function ShopBar() {
     : false
   const distanceFrom = state.clientLocation?.exact
     ? 'de vous'
-    : 'du centre de Meknès'
+    : state.clientLocation
+      ? 'de ce lieu'
+      : ''
 
   return (
     <div className="shop-bar">
@@ -81,8 +82,10 @@ export function ShopBar() {
         <div>
           <strong>{current.name}</strong>
           <div className="tiny muted">
-            {current.area} · {current.address} · à {formatDistance(current.km)}{' '}
-            {distanceFrom}
+            {current.area} · {current.address}
+            {distanceFrom
+              ? ` · à ${formatDistance(current.km)} ${distanceFrom}`
+              : ''}
           </div>
         </div>
       )}

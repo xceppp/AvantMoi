@@ -103,6 +103,7 @@ export function createInitialState(): AppState {
     favoriteShopIds: [],
     selectedShopId: null,
     clientLocation: null,
+    directory: [],
     shopBrowse: 'nearby',
     clientStep: 'discover',
     selectedServiceId: null,

@@ -1384,6 +1384,53 @@ h3 {
   gap: 12px;
 }
 
+.shop-search {
+  display: flex;
+  gap: 8px;
+}
+
+.shop-search input {
+  flex: 1;
+  min-width: 0;
+}
+
+.shop-swipe {
+  display: flex;
+  gap: 14px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  padding: 2px 2px 12px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.shop-swipe::-webkit-scrollbar {
+  height: 8px;
+}
+
+.swipe-card {
+  flex: 0 0 min(86%, 340px);
+  scroll-snap-align: start;
+}
+
+.swipe-hint {
+  margin: 0;
+}
+
+.shop-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.shop-actions .btn,
+.shop-actions .btn-ghost {
+  width: auto;
+  text-decoration: none;
+  padding: 0.55rem 0.85rem;
+}
+
 .shop-card {
   position: relative;
   animation: shopIn 0.35s ease both;

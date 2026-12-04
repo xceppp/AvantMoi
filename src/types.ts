@@ -83,6 +83,22 @@ export interface ClientLocation {
   lng: number
   /** true quand le navigateur a donné la position réelle */
   exact: boolean
+  /** « Votre position » ou le lieu cherché */
+  label: string
+}
+
+/** Salon réel (OpenStreetMap) ou le salon vivant de l’app. */
+export interface DirectoryShop {
+  id: string
+  name: string
+  address: string
+  area: string
+  lat: number
+  lng: number
+  phone: string | null
+  hours: string | null
+  /** true uniquement pour Barbershop Atlas, dont la file est réelle */
+  live: boolean
 }
 
 export interface ShopFloor {
@@ -117,6 +133,8 @@ export interface AppState {
   favoriteShopIds: string[]
   selectedShopId: string | null
   clientLocation: ClientLocation | null
+  /** Derniers salons réels chargés autour de la position ou d’une recherche */
+  directory: DirectoryShop[]
   shopBrowse: ShopBrowse
   clientStep: ClientStep
   selectedServiceId: string | null

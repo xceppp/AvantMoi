@@ -13,7 +13,7 @@ const THEME_COLOR: Record<UserRole, string> = {
 const COPY: Record<UserRole, { label: string; blurb: string }> = {
   client: {
     label: 'Espace client',
-    blurb: 'Trouvez un barbershop proche, un favori, ou une file vide.',
+    blurb: 'Localisez-vous, puis glissez ou cherchez un vrai barbershop.',
   },
   admin: {
     label: 'Espace gérant',

@@ -6,7 +6,6 @@ import { describePreference, waitingTickets } from '../../logic/queue'
 import { liveRemainingMinutes } from '../../logic/time'
 import { useApp } from '../../store/AppStore'
 import type { TicketPreference } from '../../types'
-import { SheetsConnect } from './SheetsConnect'
 
 export function AdminApp() {
   const {
@@ -70,10 +69,8 @@ export function AdminApp() {
       <p className="eyebrow">{state.salon.city}</p>
       <h1>{state.salon.name}</h1>
       <p className="lead">
-        Gérez l’équipe, la file, les walk-ins et le registre Google Sheet.
+        Gérez l’équipe, la file et les walk-ins du salon.
       </p>
-
-      <SheetsConnect />
 
       <section className="stack">
         <div className="row-between">

@@ -1394,6 +1394,62 @@ h3 {
   min-width: 0;
 }
 
+.shop-map-wrap {
+  display: grid;
+  gap: 8px;
+}
+
+.shop-map-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.shop-map-bar a {
+  color: var(--brand-deep);
+  font-weight: 700;
+}
+
+.shop-map {
+  height: 340px;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: #e7e2da;
+}
+
+.shop-map img {
+  max-width: none;
+}
+
+.swipe-card.on .shop-card-main {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 2px var(--brand);
+}
+
+.shop-pager {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.shop-pager-arrow {
+  width: 46px;
+  height: 46px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--ink);
+  color: white;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.shop-pager .shop-card {
+  min-width: 0;
+}
+
 .shop-swipe {
   display: flex;
   gap: 14px;

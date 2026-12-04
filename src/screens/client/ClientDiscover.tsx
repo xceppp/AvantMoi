@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { formatDistance, distanceKm } from '../../logic/geo'
 import { findOpenTicket, resolveFloor } from '../../logic/shops'
 import { fetchNearbyBarbers, geocodePlace } from '../../services/osmPlaces'
 import { useApp } from '../../store/AppStore'
 import type { DirectoryShop } from '../../types'
+import { ShopMap } from './ShopMap'
 
 function mapsUrl(shop: DirectoryShop): string {
   return `https://www.google.com/maps/dir/?api=1&destination=${shop.lat},${shop.lng}`
@@ -27,8 +28,7 @@ export function ClientDiscover() {
   const [notice, setNotice] = useState('')
   const [query, setQuery] = useState('')
   const [searching, setSearching] = useState(false)
-  const [slide, setSlide] = useState(0)
-  const scroller = useRef<HTMLDivElement>(null)
+  const [activeId, setActiveId] = useState<string | null>(null)
   const open = findOpenTicket(state, session?.id ?? null)
   const openShop = open ? resolveFloor(state, open.shopId) : null
   const here = state.clientLocation
@@ -58,8 +58,7 @@ export function ClientDiscover() {
       const found = await fetchNearbyBarbers(lat, lng)
       setDirectory(found)
       setPhase('ready')
-      setSlide(0)
-      scroller.current?.scrollTo({ left: 0 })
+      setActiveId(null)
       if (found.length === 0) {
         setNotice('Aucun barbershop répertorié dans ce rayon. Cherchez une ville ou un quartier.')
       }
@@ -119,7 +118,8 @@ export function ClientDiscover() {
       shop.name.toLowerCase().includes(text.toLowerCase()),
     )
     if (named) {
-      scroller.current?.scrollTo({ left: 0, behavior: 'smooth' })
+      const match = shops.find((shop) => shop.name.toLowerCase().includes(text.toLowerCase()))
+      if (match) focusShop(match.id)
       return
     }
     setSearching(true)
@@ -140,13 +140,25 @@ export function ClientDiscover() {
     }
   }
 
-  function onSwipe() {
-    const el = scroller.current
-    const card = el?.querySelector<HTMLElement>('.swipe-card')
-    if (!el || !card) return
-    const width = card.offsetWidth + 14
-    setSlide(Math.max(0, Math.round(el.scrollLeft / width)))
+  useEffect(() => {
+    if (shops.length === 0) return
+    if (activeId && shops.some((shop) => shop.id === activeId)) return
+    setActiveId(shops[0].id)
+  }, [shops, activeId])
+
+  function focusShop(id: string) {
+    setActiveId(id)
   }
+
+  function stepShop(delta: number) {
+    if (shops.length === 0) return
+    const current = Math.max(0, shops.findIndex((shop) => shop.id === activeId))
+    const next = (current + delta + shops.length) % shops.length
+    focusShop(shops[next].id)
+  }
+
+  const activeIndex = Math.max(0, shops.findIndex((shop) => shop.id === activeId))
+  const activeShop = shops[activeIndex] ?? null
 
   const statusLine =
     phase === 'locating'
@@ -164,7 +176,7 @@ export function ClientDiscover() {
       <p className="eyebrow">{here?.exact ? 'Autour de vous' : here?.label ?? 'Salons réels'}</p>
       <h1>Bonjour {firstName}</h1>
       <p className="lead">
-        Glissez les cartes, ou cherchez un salon, un quartier, une ville.
+        Les flèches passent d’un salon à l’autre. Cherchez aussi un quartier ou une ville.
         Barbershop Atlas est le seul dont la file est en direct.
       </p>
 
@@ -208,17 +220,20 @@ export function ClientDiscover() {
         </button>
       </div>
 
+      {here && (
+        <ShopMap
+          here={here}
+          shops={shops}
+          activeId={activeId}
+          onPick={focusShop}
+        />
+      )}
+
       {open && openShop && (
         <button type="button" className="open-ticket-card" onClick={focusMyTicket}>
           <span>Place en cours · {openShop.name}</span>
           <strong>Voir ma place</strong>
         </button>
-      )}
-
-      {shops.length > 0 && (
-        <p className="tiny muted swipe-hint">
-          {slide + 1} / {shops.length} · glissez de côté
-        </p>
       )}
 
       {shops.length === 0 && phase === 'ready' && (
@@ -231,53 +246,73 @@ export function ClientDiscover() {
         </div>
       )}
 
-      <div className="shop-swipe" ref={scroller} onScroll={onSwipe}>
-        {shops.map((shop) => {
-          const favorite = state.favoriteShopIds.includes(shop.id)
-          const away = here ? formatDistance(distanceKm(here, shop)) : null
-          return (
-            <article key={shop.id} className="shop-card swipe-card">
-              <button
-                type="button"
-                className={`shop-fav ${favorite ? 'on' : ''}`}
-                aria-pressed={favorite}
-                aria-label={favorite ? `Retirer ${shop.name} des favoris` : `Ajouter ${shop.name} aux favoris`}
-                onClick={() => toggleFavorite(shop.id)}
-              >
-                {favorite ? '★' : '☆'}
-              </button>
-              <div className="shop-card-main">
-                {shop.live && <span className="status-pill ok">File en direct</span>}
-                <strong>{shop.name}</strong>
-                <span className="tiny muted">
-                  {[shop.area, shop.address].filter(Boolean).join(' · ')}
-                </span>
-                {away && (
-                  <span className="shop-distance">
-                    À {away} {here?.exact ? 'de vous' : 'de ce lieu'}
-                  </span>
-                )}
-                {shop.hours && <span className="tiny muted">{shop.hours}</span>}
-                <span className="shop-actions">
-                  {shop.live && (
-                    <button type="button" className="btn" onClick={() => enterShop(shop.id)}>
-                      Prendre une place
-                    </button>
-                  )}
-                  <a className="btn btn-ghost" href={mapsUrl(shop)} target="_blank" rel="noreferrer">
-                    Y aller
-                  </a>
-                  {shop.phone && (
-                    <a className="btn btn-ghost" href={`tel:${shop.phone.replace(/\s/g, '')}`}>
-                      Appeler
-                    </a>
-                  )}
-                </span>
-              </div>
-            </article>
-          )
-        })}
-      </div>
+      {activeShop && (
+        <div className="shop-pager">
+          <button
+            type="button"
+            className="shop-pager-arrow"
+            aria-label="Salon précédent"
+            onClick={() => stepShop(-1)}
+          >
+            ←
+          </button>
+        <article className="shop-card swipe-card on">
+          <button
+            type="button"
+            className={`shop-fav ${state.favoriteShopIds.includes(activeShop.id) ? 'on' : ''}`}
+            aria-pressed={state.favoriteShopIds.includes(activeShop.id)}
+            aria-label={
+              state.favoriteShopIds.includes(activeShop.id)
+                ? `Retirer ${activeShop.name} des favoris`
+                : `Ajouter ${activeShop.name} aux favoris`
+            }
+            onClick={() => toggleFavorite(activeShop.id)}
+          >
+            {state.favoriteShopIds.includes(activeShop.id) ? '★' : '☆'}
+          </button>
+          <div className="shop-card-main">
+            <span className="tiny muted">
+              {activeIndex + 1} / {shops.length}
+            </span>
+            {activeShop.live && <span className="status-pill ok">File en direct</span>}
+            <strong>{activeShop.name}</strong>
+            <span className="tiny muted">
+              {[activeShop.area, activeShop.address].filter(Boolean).join(' · ')}
+            </span>
+            {here && (
+              <span className="shop-distance">
+                À {formatDistance(distanceKm(here, activeShop))}{' '}
+                {here.exact ? 'de vous' : 'de ce lieu'}
+              </span>
+            )}
+            {activeShop.hours && <span className="tiny muted">{activeShop.hours}</span>}
+            <span className="shop-actions">
+              {activeShop.live && (
+                <button type="button" className="btn" onClick={() => enterShop(activeShop.id)}>
+                  Prendre une place
+                </button>
+              )}
+              <a className="btn btn-ghost" href={mapsUrl(activeShop)} target="_blank" rel="noreferrer">
+                Y aller
+              </a>
+              {activeShop.phone && (
+                <a className="btn btn-ghost" href={`tel:${activeShop.phone.replace(/\s/g, '')}`}>
+                  Appeler
+                </a>
+              )}
+            </span>
+          </div>
+        </article>
+          <button
+            type="button"
+            className="shop-pager-arrow"
+            aria-label="Salon suivant"
+            onClick={() => stepShop(1)}
+          >
+            →
+          </button>
+        </div>
+      )}
 
       <button type="button" className="btn-ghost back-btn" onClick={() => setClientStep('history')}>
         Mes coupes passées

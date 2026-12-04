@@ -5,7 +5,7 @@ import type {
   UserAccount,
 } from '../types'
 
-export const STORAGE_KEY = 'avantmoi-v5-state'
+export const STORAGE_KEY = 'avantmoi-v6-state'
 
 export const SERVICES: Service[] = [
   { id: 'coupe-homme', name: 'Coupe homme', durationMinutes: 25 },

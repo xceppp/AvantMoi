@@ -45,6 +45,7 @@ var SHEETS = {
     'source',
     'clientAccountId',
     'createdAt',
+    'completedAt',
     'updatedAt',
   ],
   ActivityLog: [

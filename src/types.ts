@@ -16,6 +16,7 @@ export type ClientStep =
   | 'compare'
   | 'ticket'
   | 'done'
+  | 'history'
 
 export interface UserAccount {
   id: string
@@ -68,6 +69,8 @@ export interface Ticket {
   estimateAnchorAt: number | null
   /** Borne haute d’attente (min) au moment de l’ancre */
   estimateMaxMinutes: number | null
+  /** Fin réelle du service (historique client) */
+  completedAt: number | null
 }
 
 export interface SalonInfo {

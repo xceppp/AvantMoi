@@ -1,9 +1,9 @@
-import { useApp } from '../../store/AppStore'
-import { liveRemainingMinutes } from '../../logic/time'
 import { useEffect, useState } from 'react'
+import { liveRemainingMinutes } from '../../logic/time'
+import { useApp } from '../../store/AppStore'
 
 export function ClientHome() {
-  const { state, setClientStep } = useApp()
+  const { state, session, setClientStep } = useApp()
   const [now, setNow] = useState(Date.now())
 
   useEffect(() => {
@@ -18,9 +18,16 @@ export function ClientHome() {
   const waitingCount = state.tickets.filter(
     (t) => t.status === 'waiting' || t.status === 'called',
   ).length
+  const pastCount = state.tickets.filter(
+    (t) =>
+      session &&
+      (t.clientAccountId === session.id || t.phone === session.phone) &&
+      t.status === 'completed',
+  ).length
 
   return (
     <>
+      <div className="pole-accent" aria-hidden />
       <p className="eyebrow">{state.salon.city}</p>
       <h1>{state.salon.name}</h1>
       <p className="lead">
@@ -38,6 +45,10 @@ export function ClientHome() {
         <div className="row-between">
           <strong>Clients en file</strong>
           <span className="status-pill neutral">{waitingCount}</span>
+        </div>
+        <div className="row-between">
+          <strong>Mes coupes passées</strong>
+          <span className="status-pill ok">{pastCount}</span>
         </div>
         {activeBarbers.map((b) => (
           <div key={b.id} className="row-between tiny">
@@ -61,6 +72,13 @@ export function ClientHome() {
           disabled={activeBarbers.length === 0}
         >
           Choisir un service
+        </button>
+        <button
+          type="button"
+          className="btn-secondary"
+          onClick={() => setClientStep('history')}
+        >
+          Mon historique de coupes
         </button>
       </div>
     </>

@@ -65,6 +65,7 @@ export function BarberApp() {
 
   return (
     <AppShell title="Coiffeur" subtitle={barber.name}>
+      <div className="pole-accent" aria-hidden />
       <p className="eyebrow">{state.salon.name}</p>
       <h1>Bonjour {barber.name}</h1>
       <p className="lead">

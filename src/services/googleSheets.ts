@@ -123,6 +123,7 @@ function mapStateRows(state: AppState) {
     source: t.source,
     clientAccountId: t.clientAccountId ?? '',
     createdAt: new Date(t.createdAt).toISOString(),
+    completedAt: t.completedAt ? new Date(t.completedAt).toISOString() : '',
     updatedAt: new Date().toISOString(),
   }))
   return { clients, barbers, tickets }

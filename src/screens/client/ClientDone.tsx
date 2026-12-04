@@ -35,6 +35,13 @@ export function ClientDone() {
         >
           Retour à l’accueil
         </button>
+        <button
+          type="button"
+          className="btn-secondary"
+          onClick={() => setClientStep('history')}
+        >
+          Voir mon historique
+        </button>
       </div>
     </>
   )

@@ -108,6 +108,18 @@ function refreshWaitingEstimates(state: AppState): AppState {
   return { ...state, tickets, lastEstimateUpdatedAt: now }
 }
 
+/** Un numéro = un seul compte (garde le plus ancien). */
+function dedupeAccountsByPhone(accounts: UserAccount[]): UserAccount[] {
+  const byPhone = new Map<string, UserAccount>()
+  for (const account of accounts) {
+    const prev = byPhone.get(account.phone)
+    if (!prev || account.createdAt < prev.createdAt) {
+      byPhone.set(account.phone, account)
+    }
+  }
+  return Array.from(byPhone.values())
+}
+
 function loadState(): AppState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
@@ -116,8 +128,15 @@ function loadState(): AppState {
     if (!parsed?.salon || !Array.isArray(parsed.accounts)) {
       return createInitialState()
     }
+    const accounts = dedupeAccountsByPhone(parsed.accounts ?? [])
+    const keptIds = new Set(accounts.map((a) => a.id))
     return {
       ...parsed,
+      accounts,
+      sessionAccountId:
+        parsed.sessionAccountId && keptIds.has(parsed.sessionAccountId)
+          ? parsed.sessionAccountId
+          : null,
       alert: null,
       notificationsByAccountId: parsed.notificationsByAccountId ?? {},
       showRuleInfo: parsed.showRuleInfo ?? false,
@@ -126,6 +145,9 @@ function loadState(): AppState {
         comingSoonNotifiedAt: t.comingSoonNotifiedAt ?? null,
         estimateAnchorAt: t.estimateAnchorAt ?? null,
         estimateMaxMinutes: t.estimateMaxMinutes ?? null,
+        completedAt:
+          t.completedAt ??
+          (t.status === 'completed' ? t.createdAt : null),
       })),
       barbers: (parsed.barbers ?? []).map((b) => ({
         ...b,
@@ -201,10 +223,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
                 ? 'Ce numéro n’est pas un compte gérant. Utilisez /admin avec le numéro admin.'
                 : expectedRole === 'barber'
                   ? 'Ce numéro n’est pas un compte coiffeur. Demandez au gérant de vous créer un accès.'
-                  : 'Ce numéro appartient à un autre espace. Utilisez le bon lien (/client, /admin, /barber1).'
+                  : 'Ce numéro a déjà un compte. Un seul compte par numéro — connectez-vous à l’espace correspondant.'
             return s
           }
 
+          // Même numéro = même compte (jamais de 2e inscription)
           const openTicket =
             existing.role === 'client'
               ? s.tickets.find(
@@ -228,6 +251,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
               summary: `Connexion ${existing.role} · ${existing.name}`,
               entityType: 'account',
               entityId: existing.id,
+              payload: { reusedExistingAccount: true },
             },
           )
         }
@@ -238,6 +262,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
             expectedRole === 'admin'
               ? 'Aucun compte gérant pour ce numéro.'
               : 'Aucun compte coiffeur pour ce numéro. Le gérant doit d’abord le créer.'
+          return s
+        }
+
+        // Sécurité : refuse toute création si le numéro existe déjà (doublon)
+        if (s.accounts.some((a) => a.phone === normalized)) {
+          error =
+            'Ce numéro a déjà un compte. Un seul compte client par numéro.'
           return s
         }
 
@@ -254,7 +285,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return track(
           {
             ...s,
-            accounts: [...s.accounts, account],
+            accounts: dedupeAccountsByPhone([...s.accounts, account]),
             sessionAccountId: id,
             clientStep: 'home',
             myTicketId: null,
@@ -358,6 +389,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         comingSoonNotifiedAt: null,
         estimateAnchorAt: null,
         estimateMaxMinutes: null,
+        completedAt: null,
       }
 
       let next = refreshWaitingEstimates({
@@ -579,6 +611,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           comingSoonNotifiedAt: null,
           estimateAnchorAt: null,
           estimateMaxMinutes: null,
+          completedAt: null,
         }
         return track(
           maybeAlertForClient(
@@ -665,7 +698,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const finishedId = barber.currentTicketId
       const finished = s.tickets.find((t) => t.id === finishedId)
       const tickets = s.tickets.map((t) =>
-        t.id === finishedId ? { ...t, status: 'completed' as const } : t,
+        t.id === finishedId
+          ? {
+              ...t,
+              status: 'completed' as const,
+              completedAt: Date.now(),
+            }
+          : t,
       )
       const barbers = s.barbers.map((b) =>
         b.id === barberId

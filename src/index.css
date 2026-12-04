@@ -1,27 +1,35 @@
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Syne:wght@700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Manrope:wght@400;500;600;700;800&display=swap');
 
 :root {
-  --ink: #122018;
-  --ink-soft: #3a4a40;
-  --muted: #6b7a70;
-  --line: #d7ddd8;
-  --paper: #f3f6f2;
-  --paper-2: #e7eee8;
+  /* Classic barbershop: charcoal, pole red, clean white */
+  --ink: #121212;
+  --ink-soft: #3a3a3a;
+  --muted: #6b6b6b;
+  --line: #e2e2e2;
+  --paper: #f6f6f6;
+  --paper-2: #ececec;
   --surface: #ffffff;
-  --brand: #0f6b4c;
-  --brand-deep: #0a4d37;
-  --brand-soft: #d8efe4;
+  --brand: #c1121f;
+  --brand-deep: #8a0c16;
+  --brand-soft: #fde8ea;
   --wait: #b45309;
   --wait-soft: #fff1de;
   --alert: #9f1239;
   --alert-soft: #ffe4ea;
-  --ok: #0f6b4c;
-  --ok-soft: #d8efe4;
+  --ok: #1f7a4c;
+  --ok-soft: #e3f5eb;
   --danger: #9f1239;
-  --shadow: 0 18px 40px rgba(18, 32, 24, 0.12);
-  --radius: 18px;
-  --font-display: 'Syne', sans-serif;
-  --font-body: 'Outfit', sans-serif;
+  --shadow: 0 18px 40px rgba(0, 0, 0, 0.18);
+  --radius: 14px;
+  --font-display: 'Bebas Neue', sans-serif;
+  --font-body: 'Manrope', sans-serif;
+  --pole: repeating-linear-gradient(
+    -45deg,
+    #c1121f 0 10px,
+    #ffffff 10px 20px,
+    #1d4ed8 20px 30px,
+    #ffffff 30px 40px
+  );
 }
 
 * {
@@ -39,9 +47,7 @@ body {
   font-family: var(--font-body);
   color: var(--ink);
   background:
-    radial-gradient(circle at 12% 10%, #dce8e0 0%, transparent 42%),
-    radial-gradient(circle at 88% 0%, #cfe0d5 0%, transparent 36%),
-    linear-gradient(160deg, #eef3ef 0%, #dfe8e1 48%, #d4ddd6 100%);
+    linear-gradient(180deg, #1a1a1a 0%, #2a2a2a 40%, #111 100%);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -60,35 +66,39 @@ button {
   display: flex;
   justify-content: center;
   background:
-    radial-gradient(circle at 12% 10%, #dce8e0 0%, transparent 42%),
-    radial-gradient(circle at 88% 0%, #cfe0d5 0%, transparent 36%),
-    linear-gradient(160deg, #eef3ef 0%, #dfe8e1 48%, #d4ddd6 100%);
+    radial-gradient(circle at 80% 0%, rgba(193, 18, 31, 0.22), transparent 40%),
+    linear-gradient(180deg, #1a1a1a 0%, #2a2a2a 45%, #0f0f0f 100%);
 }
 
 .app-screen {
   width: min(430px, 100%);
   min-height: 100svh;
-  background: var(--surface);
+  background:
+    linear-gradient(180deg, #ffffff 0%, #fafafa 100%);
   display: flex;
   flex-direction: column;
   position: relative;
   box-shadow: var(--shadow);
+  border-left: 6px solid transparent;
+  border-image: var(--pole) 1;
 }
 
 .app-topbar {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 14px 18px 8px;
+  padding: 14px 18px 10px;
   font-size: 0.8rem;
-  color: var(--muted);
+  color: #d1d1d1;
   font-weight: 600;
+  background: #121212;
 }
 
 .app-topbar strong {
-  color: var(--ink);
+  color: #ffffff;
   font-family: var(--font-display);
-  letter-spacing: -0.02em;
+  letter-spacing: 0.08em;
+  font-size: 1.15rem;
 }
 
 .topbar-spacer {
@@ -197,13 +207,35 @@ button {
 }
 
 .portal-links a {
-  color: var(--brand-deep);
-  font-weight: 600;
-  font-size: 0.9rem;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.86rem;
   text-decoration: none;
   padding: 0.45rem 0.75rem;
   border-radius: 999px;
-  background: var(--brand-soft);
+  background: #121212;
+}
+
+.pole-accent {
+  height: 8px;
+  width: 100%;
+  border-radius: 999px;
+  background: var(--pole);
+  margin-bottom: 4px;
+}
+
+.history-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px;
+  background: #fff;
+  border-left: 4px solid var(--brand);
+}
+
+.history-card .sub {
+  color: var(--muted);
+  font-size: 0.88rem;
+  margin-top: 4px;
 }
 
 .portal-links a:hover {
@@ -290,23 +322,24 @@ h1,
 h2,
 h3 {
   font-family: var(--font-display);
-  letter-spacing: -0.03em;
+  letter-spacing: 0.04em;
   margin: 0;
-  line-height: 1.15;
+  line-height: 1.05;
 }
 
 h1 {
-  font-size: 1.85rem;
+  font-size: 2.35rem;
 }
 
 h2 {
-  font-size: 1.35rem;
+  font-size: 1.55rem;
 }
 
 h3 {
   font-size: 1.05rem;
   font-family: var(--font-body);
   letter-spacing: -0.01em;
+  font-weight: 700;
 }
 
 .lead {
@@ -341,12 +374,12 @@ h3 {
 }
 
 .choice-card:hover {
-  border-color: #b7c7bb;
+  border-color: #c1121f;
 }
 
 .choice-card.selected {
   border-color: var(--brand);
-  background: linear-gradient(180deg, #f4fbf7 0%, #ffffff 100%);
+  background: linear-gradient(180deg, #fff5f5 0%, #ffffff 100%);
   box-shadow: inset 0 0 0 1px var(--brand);
 }
 
@@ -379,11 +412,21 @@ h3 {
 }
 
 .ticket-panel {
-  background: linear-gradient(165deg, #123528 0%, #0f6b4c 58%, #1d8a62 100%);
+  background: linear-gradient(165deg, #0d0d0d 0%, #1c1c1c 45%, #3a0a0f 100%);
   color: white;
   border: 0;
   display: grid;
   gap: 10px;
+  position: relative;
+  overflow: hidden;
+}
+
+.ticket-panel::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 8px;
+  background: var(--pole);
 }
 
 .ticket-panel .muted {

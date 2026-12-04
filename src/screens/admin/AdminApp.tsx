@@ -66,6 +66,7 @@ export function AdminApp() {
 
   return (
     <AppShell title="Admin salon" subtitle="Gérant">
+      <div className="pole-accent" aria-hidden />
       <p className="eyebrow">{state.salon.city}</p>
       <h1>{state.salon.name}</h1>
       <p className="lead">

@@ -23,7 +23,7 @@ const COPY: Record<
   client: {
     title: 'Espace client',
     lead: 'Entrez votre numéro pour comparer l’attente et prendre votre place.',
-    hint: 'Un nouveau numéro crée automatiquement un compte client.',
+    hint: 'Un seul compte par numéro. Si le numéro existe déjà, vous êtes reconnecté à votre historique.',
   },
   admin: {
     title: 'Espace admin',

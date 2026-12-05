@@ -60,7 +60,11 @@ export function PortalFrame({
     <div className={`portal theme-${themeName}`}>
       <aside className="portal-rail">
         <div className="rail-brand">
-          <span className={`rail-mark mark-${themeName}`} aria-hidden />
+          <img
+            className="rail-logo"
+            src="/logo-avantmoi.png"
+            alt="AvantMoi"
+          />
           <div>
             <strong>AvantMoi</strong>
             <span>{copy.label}</span>

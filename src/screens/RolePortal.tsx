@@ -1,11 +1,19 @@
+import { lazy, Suspense } from 'react'
 import { Navigate } from 'react-router-dom'
 import { PortalFrame } from '../components/PortalFrame'
 import { useApp } from '../store/AppStore'
 import type { UserRole } from '../types'
-import { AdminApp } from './admin/AdminApp'
 import { RoleLogin } from './auth/RoleLogin'
-import { BarberApp } from './barber/BarberApp'
-import { ClientApp } from './client/ClientApp'
+
+const AdminApp = lazy(() =>
+  import('./admin/AdminApp').then((m) => ({ default: m.AdminApp })),
+)
+const BarberApp = lazy(() =>
+  import('./barber/BarberApp').then((m) => ({ default: m.BarberApp })),
+)
+const ClientApp = lazy(() =>
+  import('./client/ClientApp').then((m) => ({ default: m.ClientApp })),
+)
 
 const PORTAL_HOME: Record<UserRole, string> = {
   client: '/client',
@@ -33,5 +41,11 @@ export function RolePortal({
     screen = <BarberApp />
   }
 
-  return <PortalFrame role={role}>{screen}</PortalFrame>
+  return (
+    <PortalFrame role={role}>
+      <Suspense fallback={<div className="portal-loading">Chargement…</div>}>
+        {screen}
+      </Suspense>
+    </PortalFrame>
+  )
 }

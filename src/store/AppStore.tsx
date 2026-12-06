@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from 'react'
 import { createGuestPlaces } from '../data/shops'
-import { createInitialState, STORAGE_KEY } from '../data/seed'
+import { createInitialState, migrateServices, STORAGE_KEY } from '../data/seed'
 import { canonicalPhone, isValidAccountPhone } from '../logic/phone'
 import {
   estimateWait,
@@ -30,11 +30,15 @@ import {
   resolveFloor,
   stampFloorTickets,
 } from '../logic/shops'
+import { POINTS_PER_CUT, REWARD_CATALOG } from '../data/rewards'
 import type {
   AppState,
   ClientLocation,
+  ClientProfileTab,
   ClientStep,
   DirectoryShop,
+  FeedbackKind,
+  RewardRedemption,
   ShopBrowse,
   TicketPreference,
   UserAccount,
@@ -56,11 +60,29 @@ interface AppStoreValue {
   session: UserAccount | null
   loginWithPhone: (
     phone: string,
-    name?: string,
     expectedRole?: UserRole,
   ) => { ok: true } | { ok: false; error: string }
+  registerClient: (input: {
+    phone: string
+    fullName: string
+    city: string
+    location?: { lat: number; lng: number } | null
+  }) => { ok: true } | { ok: false; error: string }
+  redeemReward: (
+    rewardId: string,
+  ) => { ok: true; title: string } | { ok: false; error: string }
+  markRedemptionUsed: (redemptionId: string) => void
+  submitFeedback: (input: {
+    ticketId: string
+    kind: FeedbackKind
+    comment: string
+  }) => { ok: true } | { ok: false; error: string }
+  markFeedbackRead: (feedbackId: string) => void
   logout: () => void
   setClientStep: (step: ClientStep) => void
+  openClientProfile: (tab?: ClientProfileTab) => void
+  openAccountProfile: (tab?: ClientProfileTab) => void
+  closeAccountProfile: () => void
   selectService: (serviceId: string) => void
   selectPreference: (preference: TicketPreference) => void
   selectUsualBarber: (barberId: string) => void
@@ -81,10 +103,18 @@ interface AppStoreValue {
     phone: string
   }) => { ok: true } | { ok: false; error: string }
   setBarberActive: (barberId: string, active: boolean) => void
+  upsertService: (input: {
+    id?: string
+    name: string
+    durationMinutes: number
+    priceMad: number
+  }) => { ok: true } | { ok: false; error: string }
+  setServiceActive: (serviceId: string, active: boolean) => void
   addWalkIn: (
     label: string,
     preference: TicketPreference,
     barberId?: string,
+    serviceId?: string,
   ) => void
   callNext: (barberId: string) => void
   startService: (barberId: string) => void
@@ -146,16 +176,26 @@ function loadState(): AppState {
     if (!parsed?.salon || !Array.isArray(parsed.accounts)) {
       return createInitialState()
     }
-    const accounts = dedupeAccountsByPhone(parsed.accounts ?? [])
+    const accounts = dedupeAccountsByPhone(
+      (parsed.accounts ?? []).map((a) => ({
+        ...a,
+        city: a.city ?? null,
+        loyaltyPoints: a.loyaltyPoints ?? 0,
+        pointsEarnedTotal: a.pointsEarnedTotal ?? a.loyaltyPoints ?? 0,
+      })),
+    )
     const keptIds = new Set(accounts.map((a) => a.id))
     const tickets = (parsed.tickets ?? []).map((t) => ({
       ...t,
       shopId: t.shopId || parsed.salon.id,
+      serviceId:
+        t.serviceId === 'coupe-barbe' ? 'coupe-masques' : t.serviceId,
       comingSoonNotifiedAt: t.comingSoonNotifiedAt ?? null,
       estimateAnchorAt: t.estimateAnchorAt ?? null,
       estimateMaxMinutes: t.estimateMaxMinutes ?? null,
       completedAt:
         t.completedAt ?? (t.status === 'completed' ? t.createdAt : null),
+      pointsAwarded: t.pointsAwarded ?? null,
     }))
     const seedPlaces = createGuestPlaces(Date.now())
     const savedPlaces = parsed.places ?? []
@@ -168,7 +208,11 @@ function loadState(): AppState {
         tickets: (prev.tickets ?? []).map((t) => ({
           ...t,
           shopId: t.shopId || shop.id,
+          serviceId:
+            t.serviceId === 'coupe-barbe' ? 'coupe-masques' : t.serviceId,
+          pointsAwarded: t.pointsAwarded ?? null,
         })),
+        services: migrateServices(prev.services ?? shop.services),
       }
     })
     let clientStep = parsed.clientStep ?? 'discover'
@@ -197,9 +241,20 @@ function loadState(): AppState {
         : parsed.clientLocation?.label
           ? parsed.clientLocation
           : null,
-      directory: parsed.directory ?? [],
+      directory: (parsed.directory ?? []).map((shop) => ({
+        ...shop,
+        city: shop.city ?? shop.area ?? '',
+        website: shop.website ?? null,
+        description: shop.description ?? '',
+        services: shop.services ?? [],
+        tags: shop.tags ?? [],
+        chairCount: shop.chairCount ?? null,
+        coverSeed: shop.coverSeed ?? shop.id,
+      })),
       shopBrowse: parsed.shopBrowse ?? 'nearby',
       clientStep,
+      clientProfileTab: parsed.clientProfileTab ?? 'overview',
+      showAccountProfile: parsed.showAccountProfile ?? false,
       sessionAccountId:
         parsed.sessionAccountId && keptIds.has(parsed.sessionAccountId)
           ? parsed.sessionAccountId
@@ -207,6 +262,9 @@ function loadState(): AppState {
       alert: null,
       notificationsByAccountId: parsed.notificationsByAccountId ?? {},
       showRuleInfo: parsed.showRuleInfo ?? false,
+      redemptions: parsed.redemptions ?? [],
+      feedbacks: parsed.feedbacks ?? [],
+      services: migrateServices(parsed.services),
       barbers: (parsed.barbers ?? []).map((b) => ({
         ...b,
         serviceStartedAt: b.serviceStartedAt ?? null,
@@ -256,7 +314,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   )
 
   const loginWithPhone = useCallback(
-    (phone: string, name?: string, expectedRole?: UserRole) => {
+    (phone: string, expectedRole?: UserRole) => {
       const normalized = canonicalPhone(phone)
       if (!isValidAccountPhone(normalized)) {
         return {
@@ -276,57 +334,99 @@ export function AppProvider({ children }: { children: ReactNode }) {
           return s
         }
 
-        if (existing) {
-          if (expectedRole && existing.role !== expectedRole) {
-            error =
-              expectedRole === 'admin'
-                ? 'Ce numéro n’est pas un compte gérant. Utilisez /admin avec le numéro admin.'
-                : expectedRole === 'barber'
-                  ? 'Ce numéro n’est pas un compte coiffeur. Demandez au gérant de vous créer un accès.'
-                  : 'Ce numéro a déjà un compte. Un seul compte par numéro — connectez-vous à l’espace correspondant.'
-            return s
-          }
-
-          // Même numéro = même compte (jamais de 2e inscription)
-          const openTicket =
-            existing.role === 'client'
-              ? findOpenTicket(
-                  { ...s, tickets: s.tickets, places: s.places },
-                  existing.id,
-                )
-              : null
-          return track(
-            {
-              ...s,
-              sessionAccountId: existing.id,
-              clientStep: openTicket ? 'ticket' : 'discover',
-              selectedShopId: openTicket?.shopId ?? null,
-              alert: null,
-              myTicketId: openTicket?.id ?? null,
-            },
-            {
-              event: 'login',
-              summary: `Connexion ${existing.role} · ${existing.name}`,
-              entityType: 'account',
-              entityId: existing.id,
-              payload: { reusedExistingAccount: true },
-            },
-          )
-        }
-
-        // Nouveau numéro : uniquement sur l’espace client
-        if (expectedRole && expectedRole !== 'client') {
+        if (!existing) {
           error =
-            expectedRole === 'admin'
-              ? 'Aucun compte gérant pour ce numéro.'
-              : 'Aucun compte coiffeur pour ce numéro. Le gérant doit d’abord le créer.'
+            expectedRole === 'client'
+              ? 'Aucun compte pour ce numéro. Créez votre compte pour continuer.'
+              : expectedRole === 'admin'
+                ? 'Aucun compte gérant pour ce numéro.'
+                : 'Aucun compte coiffeur pour ce numéro. Le gérant doit d’abord le créer.'
           return s
         }
 
-        // Sécurité : refuse toute création si le numéro existe déjà (doublon)
-        if (s.accounts.some((a) => a.phone === normalized)) {
+        if (expectedRole && existing.role !== expectedRole) {
           error =
-            'Ce numéro a déjà un compte. Un seul compte client par numéro.'
+            expectedRole === 'admin'
+              ? 'Ce numéro n’est pas un compte gérant. Utilisez /admin avec le numéro admin.'
+              : expectedRole === 'barber'
+                ? 'Ce numéro n’est pas un compte coiffeur. Demandez au gérant de vous créer un accès.'
+                : 'Ce numéro a déjà un compte. Connectez-vous à l’espace correspondant.'
+          return s
+        }
+
+        const openTicket =
+          existing.role === 'client'
+            ? findOpenTicket(
+                { ...s, tickets: s.tickets, places: s.places },
+                existing.id,
+              )
+            : null
+        return track(
+          {
+            ...s,
+            sessionAccountId: existing.id,
+            clientStep: openTicket ? 'ticket' : 'discover',
+            selectedShopId: openTicket?.shopId ?? null,
+            alert: null,
+            myTicketId: openTicket?.id ?? null,
+          },
+          {
+            event: 'login',
+            summary: `Connexion ${existing.role} · ${existing.name}`,
+            entityType: 'account',
+            entityId: existing.id,
+            payload: { reusedExistingAccount: true },
+          },
+        )
+      })
+
+      if (error) return { ok: false as const, error }
+      return { ok: true as const }
+    },
+    [],
+  )
+
+  const registerClient = useCallback(
+    (input: {
+      phone: string
+      fullName: string
+      city: string
+      location?: { lat: number; lng: number } | null
+    }) => {
+      const normalized = canonicalPhone(input.phone)
+      if (!isValidAccountPhone(normalized)) {
+        return {
+          ok: false as const,
+          error: normalized.startsWith('+')
+            ? 'Entrez un numéro valide pour ce pays.'
+            : 'Entrez un numéro marocain valide (ex. 06XXXXXXXX).',
+        }
+      }
+
+      const fullName = input.fullName.trim()
+      if (fullName.length < 2) {
+        return {
+          ok: false as const,
+          error: 'Entrez votre nom complet.',
+        }
+      }
+
+      const city = input.city.trim()
+      if (city.length < 2) {
+        return {
+          ok: false as const,
+          error: 'Indiquez votre ville, ou localisez-la.',
+        }
+      }
+
+      let error: string | null = null
+      setState((s) => {
+        const existing = s.accounts.find((a) => a.phone === normalized)
+        if (existing) {
+          error =
+            existing.role === 'client'
+              ? 'Ce numéro a déjà un compte. Connectez-vous avec votre numéro.'
+              : 'Ce numéro est déjà utilisé. Un seul compte par numéro.'
           return s
         }
 
@@ -334,12 +434,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const account: UserAccount = {
           id,
           phone: normalized,
-          name: name?.trim() || `Client ${normalized.slice(-4)}`,
+          name: fullName,
           role: 'client',
+          city,
+          loyaltyPoints: 0,
+          pointsEarnedTotal: 0,
           barberId: null,
           active: true,
           createdAt: Date.now(),
         }
+
+        const clientLocation = input.location
+          ? {
+              lat: input.location.lat,
+              lng: input.location.lng,
+              exact: true,
+              label: city,
+            }
+          : s.clientLocation
+
         return track(
           {
             ...s,
@@ -349,11 +462,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
             myTicketId: null,
             selectedServiceId: null,
             selectedPreference: null,
+            clientLocation,
             alert: null,
           },
           {
             event: 'client_registered',
-            summary: `Nouveau client · ${account.name} · ${account.phone}`,
+            summary: `Nouveau client · ${account.name} · ${account.city} · ${account.phone}`,
             entityType: 'account',
             entityId: id,
           },
@@ -373,6 +487,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         ...s,
         sessionAccountId: null,
         alert: null,
+        showAccountProfile: false,
         clientStep: 'discover' as const,
         selectedServiceId: null,
         selectedPreference: null,
@@ -392,6 +507,35 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const setClientStep = useCallback((clientStep: ClientStep) => {
     setState((s) => ({ ...s, clientStep }))
+  }, [])
+
+  const openAccountProfile = useCallback(
+    (tab: ClientProfileTab = 'overview') => {
+      setState((s) => {
+        const account = s.accounts.find((a) => a.id === s.sessionAccountId)
+        if (!account) return s
+        if (account.role === 'client') {
+          return {
+            ...s,
+            clientStep: 'profile',
+            clientProfileTab: tab,
+            showAccountProfile: false,
+          }
+        }
+        return { ...s, showAccountProfile: true }
+      })
+    },
+    [],
+  )
+
+  const openClientProfile = openAccountProfile
+
+  const closeAccountProfile = useCallback(() => {
+    setState((s) => ({
+      ...s,
+      showAccountProfile: false,
+      clientStep: s.clientStep === 'profile' ? 'discover' : s.clientStep,
+    }))
   }, [])
 
   const selectService = useCallback((serviceId: string) => {
@@ -452,6 +596,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         estimateAnchorAt: null,
         estimateMaxMinutes: null,
         completedAt: null,
+        pointsAwarded: null,
         shopId: floor.id,
       }
       const tickets = stampFloorTickets({
@@ -651,6 +796,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
                 phone,
                 name,
                 role: 'barber',
+                city: null,
+                loyaltyPoints: 0,
+                pointsEarnedTotal: 0,
                 barberId,
                 active: true,
                 createdAt: Date.now(),
@@ -721,15 +869,124 @@ export function AppProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
-  const addWalkIn = useCallback(
-    (label: string, preference: TicketPreference, barberId?: string) => {
+  const upsertService = useCallback(
+    (input: {
+      id?: string
+      name: string
+      durationMinutes: number
+      priceMad: number
+    }) => {
+      const name = input.name.trim()
+      if (name.length < 2) {
+        return { ok: false as const, error: 'Entrez le nom du service.' }
+      }
+      const durationMinutes = Math.round(Number(input.durationMinutes))
+      if (!Number.isFinite(durationMinutes) || durationMinutes < 5) {
+        return {
+          ok: false as const,
+          error: 'Durée invalide (minimum 5 minutes).',
+        }
+      }
+      const priceMad = Math.round(Number(input.priceMad))
+      if (!Number.isFinite(priceMad) || priceMad < 0) {
+        return { ok: false as const, error: 'Prix invalide.' }
+      }
+
       setState((s) => {
+        if (input.id) {
+          const exists = s.services.some((svc) => svc.id === input.id)
+          if (!exists) {
+            return s
+          }
+          return track(
+            {
+              ...s,
+              services: s.services.map((svc) =>
+                svc.id === input.id
+                  ? { ...svc, name, durationMinutes, priceMad }
+                  : svc,
+              ),
+            },
+            {
+              event: 'service_updated',
+              summary: `Service modifié · ${name} · ${priceMad} MAD · ${durationMinutes} min`,
+              entityType: 'service',
+              entityId: input.id,
+            },
+          )
+        }
+
+        const id = `svc-${Date.now()}`
+        return track(
+          {
+            ...s,
+            services: [
+              ...s.services,
+              {
+                id,
+                name,
+                durationMinutes,
+                priceMad,
+                active: true,
+              },
+            ],
+          },
+          {
+            event: 'service_created',
+            summary: `Service ajouté · ${name} · ${priceMad} MAD · ${durationMinutes} min`,
+            entityType: 'service',
+            entityId: id,
+          },
+        )
+      })
+
+      return { ok: true as const }
+    },
+    [],
+  )
+
+  const setServiceActive = useCallback(
+    (serviceId: string, active: boolean) => {
+      setState((s) => {
+        const service = s.services.find((svc) => svc.id === serviceId)
+        if (!service) return s
+        return track(
+          {
+            ...s,
+            services: s.services.map((svc) =>
+              svc.id === serviceId ? { ...svc, active } : svc,
+            ),
+          },
+          {
+            event: active ? 'service_activated' : 'service_deactivated',
+            summary: `${active ? 'Service réactivé' : 'Service retiré du menu'} · ${service.name}`,
+            entityType: 'service',
+            entityId: serviceId,
+          },
+        )
+      })
+    },
+    [],
+  )
+
+  const addWalkIn = useCallback(
+    (
+      label: string,
+      preference: TicketPreference,
+      barberId?: string,
+      serviceId?: string,
+    ) => {
+      setState((s) => {
+        const fallbackService =
+          s.services.find((svc) => svc.active)?.id ??
+          s.services[0]?.id ??
+          'coupe-homme'
         const id = `t-walkin-${Date.now()}`
         const ticket = {
           id,
           label: label.trim() || 'Walk-in',
           phone: null,
-          serviceId: 'coupe-homme',
+          serviceId: serviceId || fallbackService,
           preference,
           preferredBarberId:
             preference === 'usual'
@@ -745,6 +1002,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           estimateAnchorAt: null,
           estimateMaxMinutes: null,
           completedAt: null,
+          pointsAwarded: null,
         }
         return track(
           maybeAlertForClient(
@@ -830,15 +1088,35 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (!barber?.currentTicketId) return s
       const finishedId = barber.currentTicketId
       const finished = s.tickets.find((t) => t.id === finishedId)
+      const canAward =
+        !!finished &&
+        finished.clientAccountId &&
+        !finished.pointsAwarded &&
+        finished.source === 'app'
+      const points = canAward ? POINTS_PER_CUT : 0
+
       const tickets = s.tickets.map((t) =>
         t.id === finishedId
           ? {
               ...t,
               status: 'completed' as const,
               completedAt: Date.now(),
+              pointsAwarded: points > 0 ? points : t.pointsAwarded,
             }
           : t,
       )
+      const accounts =
+        points > 0 && finished?.clientAccountId
+          ? s.accounts.map((a) =>
+              a.id === finished.clientAccountId
+                ? {
+                    ...a,
+                    loyaltyPoints: a.loyaltyPoints + points,
+                    pointsEarnedTotal: a.pointsEarnedTotal + points,
+                  }
+                : a,
+            )
+          : s.accounts
       const barbers = s.barbers.map((b) =>
         b.id === barberId
           ? {
@@ -851,21 +1129,219 @@ export function AppProvider({ children }: { children: ReactNode }) {
             }
           : b,
       )
-      let next = refreshWaitingEstimates({ ...s, tickets, barbers })
+      let next = refreshWaitingEstimates({
+        ...s,
+        tickets,
+        barbers,
+        accounts,
+      })
       if (finishedId === s.myTicketId) {
         next = {
           ...next,
           clientStep: 'done',
-          alert: null,
+          alert:
+            points > 0
+              ? `+${points} points fidélité ajoutés à votre profil`
+              : null,
           myTicketId: finishedId,
         }
       }
       return track(maybeAlertForClient(next), {
         event: 'service_finished',
-        summary: `Service terminé · ${finished?.label ?? finishedId}`,
+        summary:
+          points > 0
+            ? `Service terminé · ${finished?.label ?? finishedId} · +${points} pts`
+            : `Service terminé · ${finished?.label ?? finishedId}`,
         entityType: 'ticket',
         entityId: finishedId,
+        payload: points > 0 ? { pointsAwarded: points } : undefined,
       })
+    })
+  }, [])
+
+  const redeemReward = useCallback((rewardId: string) => {
+    const offer = REWARD_CATALOG.find((r) => r.id === rewardId && r.active)
+    if (!offer) {
+      return { ok: false as const, error: 'Cette offre n’est plus disponible.' }
+    }
+
+    let error: string | null = null
+    let title = offer.title
+    setState((s) => {
+      const account = s.accounts.find((a) => a.id === s.sessionAccountId)
+      if (!account || account.role !== 'client') {
+        error = 'Connectez-vous en client pour échanger des points.'
+        return s
+      }
+      if (account.loyaltyPoints < offer.pointsCost) {
+        error = `Il vous faut ${offer.pointsCost} points (solde : ${account.loyaltyPoints}).`
+        return s
+      }
+
+      const redemption: RewardRedemption = {
+        id: `rdm-${Date.now()}`,
+        accountId: account.id,
+        rewardId: offer.id,
+        shopId: offer.shopId,
+        shopName: offer.shopName,
+        title: offer.title,
+        pointsSpent: offer.pointsCost,
+        status: 'active',
+        createdAt: Date.now(),
+        usedAt: null,
+      }
+
+      return track(
+        {
+          ...s,
+          accounts: s.accounts.map((a) =>
+            a.id === account.id
+              ? {
+                  ...a,
+                  loyaltyPoints: a.loyaltyPoints - offer.pointsCost,
+                }
+              : a,
+          ),
+          redemptions: [redemption, ...s.redemptions],
+          alert: `Extra réservé : ${offer.title} chez ${offer.shopName}`,
+        },
+        {
+          event: 'reward_redeemed',
+          summary: `Échange points · ${offer.title} · −${offer.pointsCost} pts · ${account.name}`,
+          entityType: 'reward',
+          entityId: redemption.id,
+          payload: {
+            rewardId: offer.id,
+            shopId: offer.shopId,
+            pointsSpent: offer.pointsCost,
+          },
+        },
+      )
+    })
+
+    if (error) return { ok: false as const, error }
+    return { ok: true as const, title }
+  }, [])
+
+  const markRedemptionUsed = useCallback((redemptionId: string) => {
+    setState((s) => {
+      const item = s.redemptions.find((r) => r.id === redemptionId)
+      if (!item || item.status === 'used') return s
+      if (item.accountId !== s.sessionAccountId) return s
+      return track(
+        {
+          ...s,
+          redemptions: s.redemptions.map((r) =>
+            r.id === redemptionId
+              ? { ...r, status: 'used' as const, usedAt: Date.now() }
+              : r,
+          ),
+        },
+        {
+          event: 'reward_used',
+          summary: `Extra utilisé · ${item.title} · ${item.shopName}`,
+          entityType: 'reward',
+          entityId: redemptionId,
+        },
+      )
+    })
+  }, [])
+
+  const submitFeedback = useCallback(
+    (input: { ticketId: string; kind: FeedbackKind; comment: string }) => {
+      const comment = input.comment.trim()
+      if (input.kind === 'reclamation' && comment.length < 4) {
+        return {
+          ok: false as const,
+          error: 'Décrivez le problème pour la réclamation.',
+        }
+      }
+
+      let error: string | null = null
+      setState((s) => {
+        const session = s.accounts.find((a) => a.id === s.sessionAccountId)
+        if (!session || session.role !== 'client') {
+          error = 'Connectez-vous en client pour laisser un avis.'
+          return s
+        }
+        const ticket = findTicket(s, input.ticketId)
+        if (!ticket || ticket.status !== 'completed') {
+          error = 'Avis possible uniquement après une coupe terminée.'
+          return s
+        }
+        if (
+          ticket.clientAccountId !== session.id &&
+          ticket.phone !== session.phone
+        ) {
+          error = 'Cette coupe ne correspond pas à votre compte.'
+          return s
+        }
+        if (s.feedbacks.some((f) => f.ticketId === ticket.id)) {
+          error = 'Vous avez déjà laissé un avis pour cette coupe.'
+          return s
+        }
+
+        const floor = resolveFloor(s, ticket.shopId)
+        const barberId = ticket.assignedBarberId
+        const barber =
+          (barberId &&
+            (floor?.barbers.find((b) => b.id === barberId) ??
+              s.barbers.find((b) => b.id === barberId))) ||
+          null
+
+        const id = `fb-${Date.now()}`
+        const kindLabel =
+          input.kind === 'good'
+            ? 'Bon avis'
+            : input.kind === 'bad'
+              ? 'Mauvais avis'
+              : 'Réclamation'
+
+        return track(
+          {
+            ...s,
+            feedbacks: [
+              {
+                id,
+                ticketId: ticket.id,
+                shopId: ticket.shopId,
+                barberId: barber?.id ?? barberId,
+                barberName: barber?.name ?? null,
+                accountId: session.id,
+                clientLabel: session.name || ticket.label,
+                kind: input.kind,
+                comment,
+                createdAt: Date.now(),
+                readByAdmin: false,
+              },
+              ...s.feedbacks,
+            ],
+          },
+          {
+            event: 'feedback_submitted',
+            summary: `${kindLabel} · ${session.name}${barber ? ` · ${barber.name}` : ''}`,
+            entityType: 'feedback',
+            entityId: id,
+          },
+        )
+      })
+
+      if (error) return { ok: false as const, error }
+      return { ok: true as const }
+    },
+    [],
+  )
+
+  const markFeedbackRead = useCallback((feedbackId: string) => {
+    setState((s) => {
+      const item = s.feedbacks.find((f) => f.id === feedbackId)
+      if (!item || item.readByAdmin) return s
+      return {
+        ...s,
+        feedbacks: s.feedbacks.map((f) =>
+          f.id === feedbackId ? { ...f, readByAdmin: true } : f,
+        ),
+      }
     })
   }, [])
 
@@ -1051,8 +1527,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
       state,
       session,
       loginWithPhone,
+      registerClient,
+      redeemReward,
+      markRedemptionUsed,
+      submitFeedback,
+      markFeedbackRead,
       logout,
       setClientStep,
+      openClientProfile,
+      openAccountProfile,
+      closeAccountProfile,
       selectService,
       selectPreference,
       selectUsualBarber,
@@ -1070,6 +1554,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       toggleRuleInfo,
       createBarberAccount,
       setBarberActive,
+      upsertService,
+      setServiceActive,
       addWalkIn,
       callNext,
       startService,
@@ -1085,8 +1571,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
       state,
       session,
       loginWithPhone,
+      registerClient,
+      redeemReward,
+      markRedemptionUsed,
+      submitFeedback,
+      markFeedbackRead,
       logout,
       setClientStep,
+      openClientProfile,
+      openAccountProfile,
+      closeAccountProfile,
       selectService,
       selectPreference,
       selectUsualBarber,
@@ -1104,6 +1598,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       toggleRuleInfo,
       createBarberAccount,
       setBarberActive,
+      upsertService,
+      setServiceActive,
       addWalkIn,
       callNext,
       startService,

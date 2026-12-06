@@ -22,6 +22,9 @@ var SHEETS = {
     'active',
     'createdAt',
     'updatedAt',
+    'city',
+    'loyaltyPoints',
+    'pointsEarnedTotal',
   ],
   Barbers: [
     'id',
@@ -189,15 +192,28 @@ function ensureSheets_() {
   var ss = SpreadsheetApp.getActive()
   Object.keys(SHEETS).forEach(function (name) {
     var sheet = ss.getSheetByName(name)
+    var headers = SHEETS[name]
     if (!sheet) {
       sheet = ss.insertSheet(name)
-      sheet.appendRow(SHEETS[name])
-      sheet.getRange(1, 1, 1, SHEETS[name].length).setFontWeight('bold')
+      sheet.appendRow(headers)
+      sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold')
       sheet.setFrozenRows(1)
-    } else if (sheet.getLastRow() === 0) {
-      sheet.appendRow(SHEETS[name])
-      sheet.getRange(1, 1, 1, SHEETS[name].length).setFontWeight('bold')
+      return
+    }
+    if (sheet.getLastRow() === 0) {
+      sheet.appendRow(headers)
+      sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold')
       sheet.setFrozenRows(1)
+      return
+    }
+    // Ajoute les colonnes manquantes (ex. city) sans casser les données
+    var existing = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0]
+    for (var i = 0; i < headers.length; i++) {
+      if (existing.indexOf(headers[i]) === -1) {
+        sheet.insertColumnAfter(sheet.getLastColumn())
+        sheet.getRange(1, sheet.getLastColumn()).setValue(headers[i]).setFontWeight('bold')
+        existing.push(headers[i])
+      }
     }
   })
 }

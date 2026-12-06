@@ -67,23 +67,25 @@ export function ClientHome() {
       )}
 
       <div className="card-grid cols-3">
-        {floor.services.map((service) => (
-          <button
-            key={service.id}
-            type="button"
-            className="service-option service-pick"
-            onClick={() => selectService(service.id)}
-            disabled={activeBarbers.length === 0 || openHere}
-          >
-            <span>
-              <strong>{service.name}</strong>
-              <span className="tiny muted">
-                La coupe dure environ {service.durationMinutes} min
+        {floor.services
+          .filter((service) => service.active)
+          .map((service) => (
+            <button
+              key={service.id}
+              type="button"
+              className="service-option service-pick"
+              onClick={() => selectService(service.id)}
+              disabled={activeBarbers.length === 0 || openHere}
+            >
+              <span>
+                <strong>{service.name}</strong>
+                <span className="tiny muted">
+                  {service.priceMad} MAD · ~{service.durationMinutes} min
+                </span>
               </span>
-            </span>
-            <span className="pick-go">Voir l’attente</span>
-          </button>
-        ))}
+              <span className="pick-go">Voir l’attente</span>
+            </button>
+          ))}
       </div>
 
       <button

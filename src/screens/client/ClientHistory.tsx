@@ -1,3 +1,7 @@
+import { useState } from 'react'
+import { BackArrow } from '../../components/BackArrow'
+import { CutFeedbackForm } from '../../components/CutFeedbackForm'
+import { FEEDBACK_LABEL } from '../../logic/feedback'
 import { listFloors } from '../../logic/shops'
 import { useApp } from '../../store/AppStore'
 import { ShopBar } from './ShopBar'
@@ -10,7 +14,8 @@ function formatDate(ts: number) {
 }
 
 export function ClientHistory() {
-  const { state, session } = useApp()
+  const { state, session, setClientStep } = useApp()
+  const [openFeedbackId, setOpenFeedbackId] = useState<string | null>(null)
 
   const history = listFloors(state)
     .flatMap((shop) =>
@@ -33,6 +38,10 @@ export function ClientHistory() {
 
   return (
     <>
+      <BackArrow
+        onClick={() => setClientStep('discover')}
+        label="Retour au menu"
+      />
       <ShopBar />
       <h1>Vos coupes passées</h1>
       <p className="lead">
@@ -65,6 +74,9 @@ export function ClientHistory() {
               : ticket.status === 'cancelled'
                 ? 'Annulé'
                 : 'Absent'
+          const existing = state.feedbacks.find((f) => f.ticketId === ticket.id)
+          const canReview =
+            ticket.status === 'completed' && !existing
 
           return (
             <article key={ticket.id} className="history-card">
@@ -83,6 +95,27 @@ export function ClientHistory() {
                 {barber ? ` · avec ${barber.name}` : ''}
               </div>
               <div className="sub">{formatDate(when)}</div>
+              {existing && (
+                <span className="tiny muted">
+                  Avis envoyé · {FEEDBACK_LABEL[existing.kind]}
+                </span>
+              )}
+              {canReview && openFeedbackId !== ticket.id && (
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  onClick={() => setOpenFeedbackId(ticket.id)}
+                >
+                  Donner un avis / réclamation
+                </button>
+              )}
+              {canReview && openFeedbackId === ticket.id && (
+                <CutFeedbackForm
+                  ticketId={ticket.id}
+                  barberName={barber?.name ?? null}
+                  onDone={() => setOpenFeedbackId(null)}
+                />
+              )}
             </article>
           )
         })}

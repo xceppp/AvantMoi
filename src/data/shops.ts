@@ -1,9 +1,20 @@
 import type { BarberProfile, Service, ShopFloor, Ticket } from '../types'
 
 const GUEST_SERVICES: Service[] = [
-  { id: 'coupe-homme', name: 'Coupe homme', durationMinutes: 25 },
-  { id: 'barbe', name: 'Barbe', durationMinutes: 15 },
-  { id: 'coupe-barbe', name: 'Coupe + barbe', durationMinutes: 35 },
+  {
+    id: 'coupe-homme',
+    name: 'Coupe homme',
+    durationMinutes: 25,
+    priceMad: 50,
+    active: true,
+  },
+  {
+    id: 'coupe-masques',
+    name: 'Coupe + masques',
+    durationMinutes: 40,
+    priceMad: 50,
+    active: true,
+  },
 ]
 
 export const LIVE_SHOP_ID = 'salon-atlas'
@@ -55,6 +66,7 @@ function waitingTicket(
     estimateAnchorAt: null,
     estimateMaxMinutes: null,
     completedAt: null,
+    pointsAwarded: null,
     shopId,
   }
 }
@@ -82,8 +94,8 @@ export function createGuestPlaces(now: number): ShopFloor[] {
       ],
       tickets: [
         waitingTicket('t-medina-1', 'salon-medina', 'Hassan', 'coupe-homme', now - 18 * 60_000),
-        waitingTicket('t-medina-2', 'salon-medina', 'Mehdi', 'barbe', now - 12 * 60_000),
-        waitingTicket('t-medina-3', 'salon-medina', 'Sara', 'coupe-barbe', now - 6 * 60_000),
+        waitingTicket('t-medina-2', 'salon-medina', 'Mehdi', 'coupe-masques', now - 12 * 60_000),
+        waitingTicket('t-medina-3', 'salon-medina', 'Sara', 'coupe-homme', now - 6 * 60_000),
       ],
     }),
     place({
@@ -144,8 +156,8 @@ export function createGuestPlaces(now: number): ShopFloor[] {
       ],
       tickets: [
         waitingTicket('t-oliv-1', 'salon-oliviers', 'Khalid', 'coupe-homme', now - 25 * 60_000),
-        waitingTicket('t-oliv-2', 'salon-oliviers', 'Amine', 'barbe', now - 20 * 60_000),
-        waitingTicket('t-oliv-3', 'salon-oliviers', 'Youssef', 'coupe-barbe', now - 14 * 60_000),
+        waitingTicket('t-oliv-2', 'salon-oliviers', 'Amine', 'coupe-masques', now - 20 * 60_000),
+        waitingTicket('t-oliv-3', 'salon-oliviers', 'Youssef', 'coupe-masques', now - 14 * 60_000),
         waitingTicket('t-oliv-4', 'salon-oliviers', 'Hicham', 'coupe-homme', now - 4 * 60_000),
       ],
     }),

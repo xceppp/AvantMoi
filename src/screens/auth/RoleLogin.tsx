@@ -1,20 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { PhoneField } from '../../components/PhoneField'
+import { TopbarBrand } from '../../components/TopbarBrand'
 import { SALON_PHONES } from '../../data/seed'
+import { reverseGeocodeCity } from '../../services/osmPlaces'
 import { useApp } from '../../store/AppStore'
 import type { UserRole } from '../../types'
-
-function useClock() {
-  const [now, setNow] = useState(() => new Date())
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(new Date()), 30_000)
-    return () => window.clearInterval(id)
-  }, [])
-  return new Intl.DateTimeFormat('fr-MA', {
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(now)
-}
 
 const COPY: Record<
   UserRole,
@@ -22,8 +12,8 @@ const COPY: Record<
 > = {
   client: {
     title: 'Espace client',
-    lead: 'Entrez votre numéro pour comparer l’attente et prendre votre place.',
-    hint: 'Un seul compte par numéro. Si le numéro existe déjà, vous êtes reconnecté à votre historique.',
+    lead: 'Connectez-vous avec votre numéro, ou créez votre compte pour commencer.',
+    hint: 'Un seul compte par numéro. La création enregistre votre nom et votre ville.',
   },
   admin: {
     title: 'Espace admin',
@@ -37,6 +27,8 @@ const COPY: Record<
   },
 }
 
+type ClientMode = 'login' | 'register'
+
 export function RoleLogin({
   expectedRole,
   portalLabel,
@@ -44,16 +36,79 @@ export function RoleLogin({
   expectedRole: UserRole
   portalLabel: string
 }) {
-  const { loginWithPhone, state } = useApp()
+  const { loginWithPhone, registerClient, state } = useApp()
+  const [mode, setMode] = useState<ClientMode>('login')
   const [phone, setPhone] = useState('')
-  const [name, setName] = useState('')
+  const [fullName, setFullName] = useState('')
+  const [city, setCity] = useState('')
+  const [locatedAt, setLocatedAt] = useState<{
+    lat: number
+    lng: number
+  } | null>(null)
+  const [locating, setLocating] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const time = useClock()
   const copy = COPY[expectedRole]
+  const isClientRegister = expectedRole === 'client' && mode === 'register'
+
+  function switchMode(next: ClientMode) {
+    setMode(next)
+    setError(null)
+  }
+
+  function locateCity() {
+    setError(null)
+    if (!navigator.geolocation) {
+      setError('Cet appareil ne donne pas la position. Entrez votre ville.')
+      return
+    }
+    setLocating(true)
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const found = await reverseGeocodeCity(
+            pos.coords.latitude,
+            pos.coords.longitude,
+          )
+          if (!found) {
+            setError('Ville introuvable. Entrez-la manuellement.')
+            setLocating(false)
+            return
+          }
+          setCity(found.city)
+          setLocatedAt({ lat: found.lat, lng: found.lng })
+        } catch {
+          setError('Impossible de localiser la ville. Entrez-la manuellement.')
+        } finally {
+          setLocating(false)
+        }
+      },
+      (err) => {
+        setLocating(false)
+        setError(
+          err.code === err.PERMISSION_DENIED
+            ? 'Localisation refusée. Entrez votre ville manuellement.'
+            : 'Position indisponible. Entrez votre ville manuellement.',
+        )
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 },
+    )
+  }
 
   function submit(e: React.FormEvent) {
     e.preventDefault()
-    const result = loginWithPhone(phone, name, expectedRole)
+    if (isClientRegister) {
+      const result = registerClient({
+        phone,
+        fullName,
+        city,
+        location: locatedAt,
+      })
+      if (!result.ok) setError(result.error)
+      else setError(null)
+      return
+    }
+
+    const result = loginWithPhone(phone, expectedRole)
     if (!result.ok) setError(result.error)
     else setError(null)
   }
@@ -61,8 +116,8 @@ export function RoleLogin({
   return (
     <div className="app-screen">
       <header className="app-topbar">
-        <span>{time}</span>
-        <strong>AvantMoi</strong>
+        <span className="topbar-spacer" />
+        <TopbarBrand />
         <span className="topbar-spacer" />
       </header>
 
@@ -70,33 +125,99 @@ export function RoleLogin({
         <p className="eyebrow">
           {state.salon.name} · {portalLabel}
         </p>
-        <h1>{copy.title}</h1>
-        <p className="lead">{copy.lead}</p>
+        <h1>
+          {isClientRegister ? 'Créer mon compte' : copy.title}
+        </h1>
+        <p className="lead">
+          {isClientRegister
+            ? 'Renseignez votre numéro, votre nom complet et votre ville pour rejoindre AvantMoi.'
+            : copy.lead}
+        </p>
 
         <form className="stack" onSubmit={submit}>
           <label className="form-row">
             <span className="tiny muted">Numéro de téléphone</span>
             <PhoneField onChange={setPhone} />
           </label>
-          {expectedRole === 'client' && (
-            <label className="form-row">
-              <span className="tiny muted">Prénom (première connexion)</span>
-              <input
-                placeholder="Votre prénom"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </label>
+
+          {isClientRegister && (
+            <>
+              <label className="form-row">
+                <span className="tiny muted">Nom complet</span>
+                <input
+                  placeholder="Prénom et nom"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  autoComplete="name"
+                  required
+                />
+              </label>
+
+              <label className="form-row">
+                <span className="tiny muted">Ville</span>
+                <input
+                  placeholder="Ex. Meknès"
+                  value={city}
+                  onChange={(e) => {
+                    setCity(e.target.value)
+                    setLocatedAt(null)
+                  }}
+                  autoComplete="address-level2"
+                  required
+                />
+              </label>
+
+              <button
+                type="button"
+                className="btn-ghost"
+                onClick={locateCity}
+                disabled={locating}
+              >
+                {locating ? 'Localisation…' : 'Localiser ma ville'}
+              </button>
+            </>
           )}
+
           {error && <p className="form-error">{error}</p>}
+
           <button type="submit" className="btn">
-            Continuer
+            {isClientRegister ? 'Créer mon compte' : 'Continuer'}
           </button>
         </form>
 
+        {expectedRole === 'client' && (
+          <p className="auth-switch">
+            {mode === 'login' ? (
+              <>
+                Nouveau ?{' '}
+                <button
+                  type="button"
+                  className="linkish"
+                  onClick={() => switchMode('register')}
+                >
+                  Créer mon compte
+                </button>
+              </>
+            ) : (
+              <>
+                Déjà un compte ?{' '}
+                <button
+                  type="button"
+                  className="linkish"
+                  onClick={() => switchMode('login')}
+                >
+                  Se connecter
+                </button>
+              </>
+            )}
+          </p>
+        )}
+
         <div className="panel">
           <p className="tiny muted" style={{ margin: 0 }}>
-            {copy.hint}
+            {isClientRegister
+              ? 'Votre ville sert à trouver les salons autour de vous. Vous pouvez la saisir ou la localiser.'
+              : copy.hint}
           </p>
         </div>
       </div>

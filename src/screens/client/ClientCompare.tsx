@@ -1,3 +1,4 @@
+import { BackArrow } from '../../components/BackArrow'
 import { estimateWait, formatUpdatedAt, formatWait } from '../../logic/queue'
 import { findOpenTicket } from '../../logic/shops'
 import { useApp } from '../../store/AppStore'
@@ -45,13 +46,7 @@ export function ClientCompare() {
     <>
       <ShopBar />
       <ClientSteps current={2} />
-      <button
-        type="button"
-        className="btn-ghost back-btn"
-        onClick={() => setClientStep('home')}
-      >
-        ← Changer de coupe
-      </button>
+      <BackArrow onClick={() => setClientStep('home')} label="Changer de coupe" />
 
       <p className="eyebrow">{service.name}</p>
       <h1>Combien de temps attendre ?</h1>

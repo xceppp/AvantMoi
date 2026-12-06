@@ -1,22 +1,18 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { formatPhoneDisplay } from '../logic/phone'
+import type { ReactNode } from 'react'
 import { useApp } from '../store/AppStore'
+import { StaffProfile } from './StaffProfile'
+import { TopbarBrand } from './TopbarBrand'
 
-function useClock() {
-  const [now, setNow] = useState(() => new Date())
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(new Date()), 30_000)
-    return () => window.clearInterval(id)
-  }, [])
-  return new Intl.DateTimeFormat('fr-MA', {
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(now)
+function initials(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return '?'
+  if (parts.length === 1) return parts[0].slice(0, 1).toUpperCase()
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase()
 }
 
 export function AppShell({
-  title,
-  subtitle,
+  title: _title,
+  subtitle: _subtitle,
   children,
   showAlert = false,
 }: {
@@ -25,9 +21,13 @@ export function AppShell({
   children: ReactNode
   showAlert?: boolean
 }) {
-  const { state, session, logout, dismissAlert, clearAccountNotification } =
-    useApp()
-  const time = useClock()
+  const {
+    state,
+    session,
+    dismissAlert,
+    clearAccountNotification,
+    openAccountProfile,
+  } = useApp()
 
   const accountNotification =
     session?.role === 'client' && session.id
@@ -44,11 +44,32 @@ export function AppShell({
     dismissAlert()
   }
 
+  const showStaffProfile =
+    !!session &&
+    session.role !== 'client' &&
+    state.showAccountProfile
+
+  const profileOpen =
+    state.showAccountProfile ||
+    (session?.role === 'client' && state.clientStep === 'profile')
+
   return (
     <div className="app-screen">
       <header className="app-topbar">
-        <span>{time}</span>
-        <strong>{title}</strong>
+        {session && !profileOpen ? (
+          <button
+            type="button"
+            className="profile-dot"
+            onClick={() => openAccountProfile('overview')}
+            aria-label="Mon profil"
+            title="Mon profil"
+          >
+            <span aria-hidden>{initials(session.name)}</span>
+          </button>
+        ) : (
+          <span className="topbar-spacer" />
+        )}
+        <TopbarBrand />
         <span className="topbar-spacer" />
       </header>
 
@@ -76,25 +97,7 @@ export function AppShell({
       )}
 
       <div className="app-content">
-        {session && (
-          <div className="session-bar">
-            <div>
-              <strong>{session.name}</strong>
-              <div className="tiny muted">
-                {formatPhoneDisplay(session.phone)}
-                {subtitle ? ` · ${subtitle}` : ''}
-              </div>
-            </div>
-            <button
-              type="button"
-              className="btn-ghost session-logout"
-              onClick={logout}
-            >
-              Déconnexion
-            </button>
-          </div>
-        )}
-        {children}
+        {showStaffProfile ? <StaffProfile /> : children}
       </div>
     </div>
   )

@@ -9,10 +9,60 @@ import type {
 export const STORAGE_KEY = 'avantmoi-v6-state'
 
 export const SERVICES: Service[] = [
-  { id: 'coupe-homme', name: 'Coupe homme', durationMinutes: 25 },
-  { id: 'barbe', name: 'Barbe', durationMinutes: 15 },
-  { id: 'coupe-barbe', name: 'Coupe + barbe', durationMinutes: 35 },
+  {
+    id: 'coupe-homme',
+    name: 'Coupe homme',
+    durationMinutes: 25,
+    priceMad: 50,
+    active: true,
+  },
+  {
+    id: 'coupe-masques',
+    name: 'Coupe + masques',
+    durationMinutes: 40,
+    priceMad: 50,
+    active: true,
+  },
 ]
+
+/** Migre l’ancien menu (barbe / coupe+barbe) vers Coupe 50 + Coupe+masques 50. */
+export function migrateServices(raw: Service[] | undefined): Service[] {
+  const list = (raw ?? []).map((svc) => {
+    let next = {
+      ...svc,
+      priceMad: svc.priceMad ?? 0,
+      active: svc.active ?? true,
+    }
+    if (next.id === 'coupe-homme') {
+      next = { ...next, name: 'Coupe homme', priceMad: 50 }
+    }
+    if (next.id === 'coupe-barbe' || next.id === 'coupe-masques') {
+      next = {
+        ...next,
+        id: 'coupe-masques',
+        name: 'Coupe + masques',
+        priceMad: 50,
+        durationMinutes: next.durationMinutes || 40,
+        active: true,
+      }
+    }
+    if (next.id === 'barbe') {
+      next = { ...next, active: false }
+    }
+    return next
+  })
+
+  const byId = new Map<string, Service>()
+  for (const svc of list) {
+    byId.set(svc.id, svc)
+  }
+  for (const seed of SERVICES) {
+    if (!byId.has(seed.id)) {
+      byId.set(seed.id, { ...seed })
+    }
+  }
+  return Array.from(byId.values())
+}
 
 /** Comptes initiaux du salon (connexion par numéro). */
 export const SALON_PHONES = {
@@ -31,6 +81,9 @@ function initialAccounts(now: number): UserAccount[] {
       phone: SALON_PHONES.admin,
       name: 'Amine Boutahar',
       role: 'admin',
+      city: null,
+      loyaltyPoints: 0,
+      pointsEarnedTotal: 0,
       barberId: null,
       active: true,
       createdAt: now,
@@ -40,6 +93,9 @@ function initialAccounts(now: number): UserAccount[] {
       phone: SALON_PHONES.yassine,
       name: 'Yassine',
       role: 'barber',
+      city: null,
+      loyaltyPoints: 0,
+      pointsEarnedTotal: 0,
       barberId: 'barber-yassine',
       active: true,
       createdAt: now,
@@ -49,6 +105,9 @@ function initialAccounts(now: number): UserAccount[] {
       phone: SALON_PHONES.karim,
       name: 'Karim',
       role: 'barber',
+      city: null,
+      loyaltyPoints: 0,
+      pointsEarnedTotal: 0,
       barberId: 'barber-karim',
       active: true,
       createdAt: now,
@@ -106,6 +165,8 @@ export function createInitialState(): AppState {
     directory: [],
     shopBrowse: 'nearby',
     clientStep: 'discover',
+    clientProfileTab: 'overview',
+    showAccountProfile: false,
     selectedServiceId: null,
     selectedPreference: null,
     selectedUsualBarberId: 'barber-yassine',
@@ -114,5 +175,7 @@ export function createInitialState(): AppState {
     alert: null,
     notificationsByAccountId: {},
     showRuleInfo: false,
+    redemptions: [],
+    feedbacks: [],
   }
 }

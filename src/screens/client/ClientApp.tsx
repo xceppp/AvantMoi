@@ -5,17 +5,19 @@ import { ClientDiscover } from './ClientDiscover'
 import { ClientDone } from './ClientDone'
 import { ClientHistory } from './ClientHistory'
 import { ClientHome } from './ClientHome'
+import { ClientProfile } from './ClientProfile'
 import { ClientService } from './ClientService'
 import { ClientTicket } from './ClientTicket'
 
 const STEP_TITLE = {
-  discover: 'Autour de moi',
+  discover: 'Menu',
   home: 'Quelle coupe ?',
   service: 'Quelle coupe ?',
   compare: 'Votre attente',
   ticket: 'Ma place',
   done: 'Terminé',
   history: 'Mes coupes',
+  profile: 'Mon profil',
 } as const
 
 export function ClientApp() {
@@ -28,6 +30,7 @@ export function ClientApp() {
   if (state.clientStep === 'ticket') screen = <ClientTicket />
   if (state.clientStep === 'done') screen = <ClientDone />
   if (state.clientStep === 'history') screen = <ClientHistory />
+  if (state.clientStep === 'profile') screen = <ClientProfile />
 
   return (
     <AppShell title={STEP_TITLE[state.clientStep]} showAlert>

@@ -1,3 +1,4 @@
+import { BackArrow } from '../../components/BackArrow'
 import { distanceKm, formatDistance } from '../../logic/geo'
 import {
   resolveFloor,
@@ -64,9 +65,7 @@ export function ShopBar() {
   return (
     <div className="shop-bar">
       <div className="shop-bar-top">
-        <button type="button" className="btn-ghost back-btn" onClick={leaveShop}>
-          ← Salons
-        </button>
+        <BackArrow onClick={leaveShop} label="Retour aux salons" />
         {current && (
           <button
             type="button"

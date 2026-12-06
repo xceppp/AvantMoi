@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-const FILL_MS = 2000
+const FILL_MS = 4000
 const EXIT_MS = 420
 const SESSION_KEY = 'avantmoi-splash-seen'
 

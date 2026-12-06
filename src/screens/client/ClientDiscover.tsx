@@ -297,9 +297,17 @@ export function ClientDiscover() {
             icon="availability"
             kicker="1 · Autour de vous"
             title="Disponibilité"
-            hint="Par carte, proximité ou file libre"
+            hint={
+              open
+                ? 'Place en cours — terminez ou annulez pour changer de salon'
+                : 'Par carte, proximité ou file libre'
+            }
             delay={40}
             onClick={() => {
+              if (open) {
+                focusMyTicket()
+                return
+              }
               setSection('availability')
               setAvailMode(null)
             }}
@@ -309,12 +317,20 @@ export function ClientDiscover() {
             kicker="2 · Enregistrés"
             title="Favoris"
             hint={
-              favCount > 0
-                ? `${favCount} salon${favCount > 1 ? 's' : ''} en favori`
-                : 'Retrouver vos salons préférés'
+              open
+                ? 'Place en cours — les autres salons sont verrouillés'
+                : favCount > 0
+                  ? `${favCount} salon${favCount > 1 ? 's' : ''} en favori`
+                  : 'Retrouver vos salons préférés'
             }
             delay={110}
-            onClick={() => setSection('favorites')}
+            onClick={() => {
+              if (open) {
+                focusMyTicket()
+                return
+              }
+              setSection('favorites')
+            }}
           />
           <MenuTile
             icon="points"

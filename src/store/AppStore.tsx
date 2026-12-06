@@ -506,7 +506,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const setClientStep = useCallback((clientStep: ClientStep) => {
-    setState((s) => ({ ...s, clientStep }))
+    setState((s) => {
+      const open = findOpenTicket(s, s.sessionAccountId)
+      if (
+        open &&
+        (clientStep === 'discover' ||
+          clientStep === 'home' ||
+          clientStep === 'service' ||
+          clientStep === 'compare')
+      ) {
+        return {
+          ...s,
+          myTicketId: open.id,
+          selectedShopId: open.shopId,
+          clientStep: 'ticket',
+        }
+      }
+      return { ...s, clientStep }
+    })
   }, [])
 
   const openAccountProfile = useCallback(
@@ -539,12 +556,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const selectService = useCallback((serviceId: string) => {
-    setState((s) => ({
-      ...s,
-      selectedServiceId: serviceId,
-      selectedPreference: null,
-      clientStep: 'compare',
-    }))
+    setState((s) => {
+      const open = findOpenTicket(s, s.sessionAccountId)
+      if (open) {
+        return {
+          ...s,
+          myTicketId: open.id,
+          selectedShopId: open.shopId,
+          clientStep: 'ticket',
+          alert: 'Vous avez déjà une place en cours dans ce salon.',
+        }
+      }
+      return {
+        ...s,
+        selectedServiceId: serviceId,
+        selectedPreference: null,
+        clientStep: 'compare',
+      }
+    })
   }, [])
 
   const selectPreference = useCallback((preference: TicketPreference) => {
@@ -657,6 +686,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const enterShop = useCallback((shopId: string) => {
     setState((s) => {
+      const open = findOpenTicket(s, s.sessionAccountId)
+      if (open) {
+        // Place déjà prise : reste sur ce salon / ticket, pas de hop.
+        return {
+          ...s,
+          myTicketId: open.id,
+          selectedShopId: open.shopId,
+          clientStep: 'ticket',
+          alert:
+            open.shopId !== shopId
+              ? 'Vous avez déjà une place en cours. Terminez ou annulez avant de changer de salon.'
+              : null,
+        }
+      }
       const floor = resolveFloor(s, shopId)
       if (!floor) return s
       const usual =
@@ -674,7 +717,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const leaveShop = useCallback(() => {
-    setState((s) => ({ ...s, clientStep: 'discover', alert: null }))
+    setState((s) => {
+      const open = findOpenTicket(s, s.sessionAccountId)
+      if (open) {
+        return {
+          ...s,
+          myTicketId: open.id,
+          selectedShopId: open.shopId,
+          clientStep: 'ticket',
+          alert:
+            'Vous avez une place en cours. Annulez-la pour voir les autres salons.',
+        }
+      }
+      return { ...s, clientStep: 'discover', alert: null }
+    })
   }, [])
 
   const toggleFavorite = useCallback((shopId: string) => {

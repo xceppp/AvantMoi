@@ -1,3 +1,4 @@
+import { barberRating } from '../logic/feedback'
 import type { AppState, UserAccount, UserRole } from '../types'
 
 export const SHEETS_CONFIG_KEY = 'avantmoi-sheets-config'
@@ -76,7 +77,6 @@ async function postToSheet(url: string, body: Record<string, unknown>) {
 }
 
 export async function pingSheets(url: string) {
-  // GET is enough for connectivity check
   const res = await fetch(url, { method: 'GET', redirect: 'follow' })
   const text = await res.text()
   try {
@@ -104,20 +104,26 @@ function mapClient(account: UserAccount) {
 
 function mapStateRows(state: AppState) {
   const clients = state.accounts.map(mapClient)
-  const barbers = state.barbers.map((b) => ({
-    id: b.id,
-    name: b.name,
-    phone: b.phone,
-    accountId: b.accountId,
-    workStatus: b.workStatus,
-    active: b.active ? 'oui' : 'non',
-    currentTicketId: b.currentTicketId ?? '',
-    updatedAt: new Date().toISOString(),
-  }))
+  const barbers = state.barbers.map((b) => {
+    const rating = barberRating(state.feedbacks, b.id)
+    return {
+      id: b.id,
+      name: b.name,
+      phone: b.phone,
+      accountId: b.accountId,
+      workStatus: b.workStatus,
+      active: b.active ? 'oui' : 'non',
+      currentTicketId: b.currentTicketId ?? '',
+      ratingAverage: rating.average ?? '',
+      ratingCount: rating.count,
+      updatedAt: new Date().toISOString(),
+    }
+  })
   const tickets = state.tickets.map((t) => ({
     id: t.id,
     label: t.label,
     phone: t.phone ?? '',
+    shopId: t.shopId ?? '',
     serviceId: t.serviceId,
     preference: t.preference,
     preferredBarberId: t.preferredBarberId ?? '',
@@ -125,11 +131,47 @@ function mapStateRows(state: AppState) {
     status: t.status,
     source: t.source,
     clientAccountId: t.clientAccountId ?? '',
+    pointsAwarded: t.pointsAwarded ?? '',
     createdAt: new Date(t.createdAt).toISOString(),
     completedAt: t.completedAt ? new Date(t.completedAt).toISOString() : '',
     updatedAt: new Date().toISOString(),
   }))
-  return { clients, barbers, tickets }
+  const services = state.services.map((s) => ({
+    id: s.id,
+    name: s.name,
+    durationMinutes: s.durationMinutes,
+    priceMad: s.priceMad,
+    active: s.active ? 'oui' : 'non',
+    updatedAt: new Date().toISOString(),
+  }))
+  const feedbacks = state.feedbacks.map((f) => ({
+    id: f.id,
+    ticketId: f.ticketId,
+    shopId: f.shopId,
+    barberId: f.barberId ?? '',
+    barberName: f.barberName ?? '',
+    accountId: f.accountId ?? '',
+    clientLabel: f.clientLabel,
+    kind: f.kind,
+    comment: f.comment,
+    readByAdmin: f.readByAdmin ? 'oui' : 'non',
+    createdAt: new Date(f.createdAt).toISOString(),
+    updatedAt: new Date().toISOString(),
+  }))
+  const redemptions = state.redemptions.map((r) => ({
+    id: r.id,
+    accountId: r.accountId,
+    rewardId: r.rewardId,
+    shopId: r.shopId,
+    shopName: r.shopName,
+    title: r.title,
+    pointsSpent: r.pointsSpent,
+    status: r.status,
+    createdAt: new Date(r.createdAt).toISOString(),
+    usedAt: r.usedAt ? new Date(r.usedAt).toISOString() : '',
+    updatedAt: new Date().toISOString(),
+  }))
+  return { clients, barbers, tickets, services, feedbacks, redemptions }
 }
 
 /** Sync complet + ligne d’activité (si event fourni). */

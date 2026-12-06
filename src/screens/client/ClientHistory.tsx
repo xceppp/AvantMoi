@@ -14,8 +14,16 @@ function formatDate(ts: number) {
 }
 
 export function ClientHistory() {
-  const { state, session, setClientStep } = useApp()
+  const { state, session, setClientStep, focusMyTicket } = useApp()
   const [openFeedbackId, setOpenFeedbackId] = useState<string | null>(null)
+  const hasOpen = state.tickets.some(
+    (t) =>
+      session &&
+      t.clientAccountId === session.id &&
+      (t.status === 'waiting' ||
+        t.status === 'called' ||
+        t.status === 'in_service'),
+  )
 
   const history = listFloors(state)
     .flatMap((shop) =>
@@ -39,10 +47,10 @@ export function ClientHistory() {
   return (
     <>
       <BackArrow
-        onClick={() => setClientStep('discover')}
-        label="Retour au menu"
+        onClick={() => (hasOpen ? focusMyTicket() : setClientStep('discover'))}
+        label={hasOpen ? 'Retour à ma place' : 'Retour au menu'}
       />
-      <ShopBar />
+      {!hasOpen && <ShopBar />}
       <h1>Vos coupes passées</h1>
       <p className="lead">
         Chaque passage terminé reste lié à votre numéro, quel que soit le

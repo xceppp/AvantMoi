@@ -1,6 +1,7 @@
 import { BackArrow } from '../../components/BackArrow'
 import { distanceKm, formatDistance } from '../../logic/geo'
 import {
+  findOpenTicket,
   resolveFloor,
   shopStatusLabel,
   shopTone,
@@ -36,7 +37,10 @@ export function BrowseChips() {
 }
 
 export function ShopBar() {
-  const { state, leaveShop, toggleFavorite, enterShop } = useApp()
+  const { state, session, leaveShop, toggleFavorite, enterShop, focusMyTicket } =
+    useApp()
+  const openTicket = findOpenTicket(state, session?.id ?? null)
+  const locked = Boolean(openTicket)
   const listed = visibleShops(state)
   const selected = resolveFloor(state, state.selectedShopId)
   const origin = state.clientLocation
@@ -52,7 +56,9 @@ export function ShopBar() {
           ...listed,
         ]
       : listed
-  const current = shops.find((shop) => shop.id === state.selectedShopId)
+  const current = locked
+    ? resolveFloor(state, openTicket!.shopId)
+    : shops.find((shop) => shop.id === state.selectedShopId) ?? selected
   const favorite = current
     ? state.favoriteShopIds.includes(current.id)
     : false
@@ -61,12 +67,18 @@ export function ShopBar() {
     : state.clientLocation
       ? 'de ce lieu'
       : ''
+  const km =
+    current && origin ? distanceKm(origin, current) : null
 
   return (
     <div className="shop-bar">
       <div className="shop-bar-top">
-        <BackArrow onClick={leaveShop} label="Retour aux salons" />
-        {current && (
+        {locked ? (
+          <BackArrow onClick={focusMyTicket} label="Ma place" />
+        ) : (
+          <BackArrow onClick={leaveShop} label="Retour aux salons" />
+        )}
+        {current && !locked && (
           <button
             type="button"
             className={`shop-fav ${favorite ? 'on' : ''}`}
@@ -82,26 +94,36 @@ export function ShopBar() {
           <strong>{current.name}</strong>
           <div className="tiny muted">
             {current.area} · {current.address}
-            {distanceFrom
-              ? ` · à ${formatDistance(current.km)} ${distanceFrom}`
+            {km != null && distanceFrom
+              ? ` · à ${formatDistance(km)} ${distanceFrom}`
               : ''}
           </div>
+          {locked && (
+            <p className="shop-lock-note tiny muted">
+              Place en cours — les autres salons sont masqués jusqu’à la fin
+              ou l’annulation.
+            </p>
+          )}
         </div>
       )}
-      <BrowseChips />
-      <div className="shop-hop">
-        {shops.map((shop) => (
-          <button
-            key={shop.id}
-            type="button"
-            className={shop.id === state.selectedShopId ? 'on' : ''}
-            onClick={() => enterShop(shop.id)}
-          >
-            <span>{shop.name}</span>
-            <small>{shop.tone === 'ok' ? 'Libre' : shop.statusLabel}</small>
-          </button>
-        ))}
-      </div>
+      {!locked && (
+        <>
+          <BrowseChips />
+          <div className="shop-hop">
+            {shops.map((shop) => (
+              <button
+                key={shop.id}
+                type="button"
+                className={shop.id === state.selectedShopId ? 'on' : ''}
+                onClick={() => enterShop(shop.id)}
+              >
+                <span>{shop.name}</span>
+                <small>{shop.tone === 'ok' ? 'Libre' : shop.statusLabel}</small>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   )
 }

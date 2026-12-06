@@ -3,13 +3,14 @@
  *
  * Setup:
  * 1. Create a Google Sheet
- * 2. Extensions → Apps Script → paste this file
+ * 2. Extensions → Apps Script → paste this file (replace all)
  * 3. Deploy → New deployment → Web app
  *    - Execute as: Me
  *    - Who has access: Anyone
- * 4. Copy the Web App URL into AvantMoi Admin → Google Sheet
+ * 4. Copy the Web App URL into the app (VITE_GOOGLE_SHEETS_URL or saved config)
  *
- * Tabs created automatically: Clients, Barbers, Tickets, ActivityLog
+ * Tabs (auto-created / columns migrated):
+ *   Clients, Barbers, Tickets, Services, Feedbacks, Redemptions, ActivityLog
  */
 
 var SHEETS = {
@@ -18,13 +19,13 @@ var SHEETS = {
     'phone',
     'name',
     'role',
+    'city',
+    'loyaltyPoints',
+    'pointsEarnedTotal',
     'barberId',
     'active',
     'createdAt',
     'updatedAt',
-    'city',
-    'loyaltyPoints',
-    'pointsEarnedTotal',
   ],
   Barbers: [
     'id',
@@ -34,12 +35,15 @@ var SHEETS = {
     'workStatus',
     'active',
     'currentTicketId',
+    'ratingAverage',
+    'ratingCount',
     'updatedAt',
   ],
   Tickets: [
     'id',
     'label',
     'phone',
+    'shopId',
     'serviceId',
     'preference',
     'preferredBarberId',
@@ -47,8 +51,44 @@ var SHEETS = {
     'status',
     'source',
     'clientAccountId',
+    'pointsAwarded',
     'createdAt',
     'completedAt',
+    'updatedAt',
+  ],
+  Services: [
+    'id',
+    'name',
+    'durationMinutes',
+    'priceMad',
+    'active',
+    'updatedAt',
+  ],
+  Feedbacks: [
+    'id',
+    'ticketId',
+    'shopId',
+    'barberId',
+    'barberName',
+    'accountId',
+    'clientLabel',
+    'kind',
+    'comment',
+    'readByAdmin',
+    'createdAt',
+    'updatedAt',
+  ],
+  Redemptions: [
+    'id',
+    'accountId',
+    'rewardId',
+    'shopId',
+    'shopName',
+    'title',
+    'pointsSpent',
+    'status',
+    'createdAt',
+    'usedAt',
     'updatedAt',
   ],
   ActivityLog: [
@@ -94,6 +134,12 @@ function doPost(e) {
       result = upsert_('Barbers', body.row, 'id')
     } else if (action === 'upsertTicket') {
       result = upsert_('Tickets', body.row, 'id')
+    } else if (action === 'upsertService') {
+      result = upsert_('Services', body.row, 'id')
+    } else if (action === 'upsertFeedback') {
+      result = upsert_('Feedbacks', body.row, 'id')
+    } else if (action === 'upsertRedemption') {
+      result = upsert_('Redemptions', body.row, 'id')
     } else if (action === 'syncAll') {
       result = syncAll_(body)
     } else {
@@ -111,6 +157,9 @@ function syncAll_(body) {
   var clients = body.clients || []
   var barbers = body.barbers || []
   var tickets = body.tickets || []
+  var services = body.services || []
+  var feedbacks = body.feedbacks || []
+  var redemptions = body.redemptions || []
   var i
 
   for (i = 0; i < clients.length; i++) {
@@ -125,6 +174,18 @@ function syncAll_(body) {
     tickets[i].updatedAt = tickets[i].updatedAt || now
     upsert_('Tickets', tickets[i], 'id')
   }
+  for (i = 0; i < services.length; i++) {
+    services[i].updatedAt = services[i].updatedAt || now
+    upsert_('Services', services[i], 'id')
+  }
+  for (i = 0; i < feedbacks.length; i++) {
+    feedbacks[i].updatedAt = feedbacks[i].updatedAt || now
+    upsert_('Feedbacks', feedbacks[i], 'id')
+  }
+  for (i = 0; i < redemptions.length; i++) {
+    redemptions[i].updatedAt = redemptions[i].updatedAt || now
+    upsert_('Redemptions', redemptions[i], 'id')
+  }
 
   if (body.log) {
     appendLog_(body.log)
@@ -137,6 +198,9 @@ function syncAll_(body) {
       clients: clients.length,
       barbers: barbers.length,
       tickets: tickets.length,
+      services: services.length,
+      feedbacks: feedbacks.length,
+      redemptions: redemptions.length,
     },
   }
 }
@@ -168,8 +232,17 @@ function upsert_(sheetName, data, idKey) {
   var rowIndex = -1
   var r
 
+  // Map header name → column index from row 1 (supports migrated columns)
+  var headerRow = values[0] || []
+  var colByName = {}
+  for (var c = 0; c < headerRow.length; c++) {
+    colByName[String(headerRow[c])] = c
+  }
+  var liveIdCol =
+    colByName[idKey] != null ? colByName[idKey] : idCol
+
   for (r = 1; r < values.length; r++) {
-    if (String(values[r][idCol]) === String(data[idKey])) {
+    if (String(values[r][liveIdCol]) === String(data[idKey])) {
       rowIndex = r + 1
       break
     }
@@ -180,12 +253,34 @@ function upsert_(sheetName, data, idKey) {
   })
 
   if (rowIndex > 0) {
+    // Write by header order expected by SHEETS definition
+    ensureHeaderOrder_(sheet, headers)
     sheet.getRange(rowIndex, 1, 1, headers.length).setValues([row])
     return { ok: true, action: 'update', sheet: sheetName, id: data[idKey] }
   }
 
+  ensureHeaderOrder_(sheet, headers)
   sheet.appendRow(row)
   return { ok: true, action: 'insert', sheet: sheetName, id: data[idKey] }
+}
+
+function ensureHeaderOrder_(sheet, headers) {
+  var lastCol = Math.max(sheet.getLastColumn(), 1)
+  var existing = sheet.getRange(1, 1, 1, lastCol).getValues()[0]
+  var needsRewrite = existing.length < headers.length
+  var i
+  if (!needsRewrite) {
+    for (i = 0; i < headers.length; i++) {
+      if (String(existing[i]) !== headers[i]) {
+        needsRewrite = true
+        break
+      }
+    }
+  }
+  if (needsRewrite) {
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers])
+    sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold')
+  }
 }
 
 function ensureSheets_() {
@@ -206,12 +301,15 @@ function ensureSheets_() {
       sheet.setFrozenRows(1)
       return
     }
-    // Ajoute les colonnes manquantes (ex. city) sans casser les données
+    // Ajoute les colonnes manquantes sans casser les données
     var existing = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0]
     for (var i = 0; i < headers.length; i++) {
       if (existing.indexOf(headers[i]) === -1) {
         sheet.insertColumnAfter(sheet.getLastColumn())
-        sheet.getRange(1, sheet.getLastColumn()).setValue(headers[i]).setFontWeight('bold')
+        sheet
+          .getRange(1, sheet.getLastColumn())
+          .setValue(headers[i])
+          .setFontWeight('bold')
         existing.push(headers[i])
       }
     }

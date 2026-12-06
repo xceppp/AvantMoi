@@ -28,6 +28,9 @@ export function PortalFrame({
   return (
     <div className={`portal theme-${themeName}`}>
       <div className="portal-stage">{children}</div>
+      <p className="app-signature">
+        Made by <strong>ROYAL AMINE</strong>
+      </p>
     </div>
   )
 }

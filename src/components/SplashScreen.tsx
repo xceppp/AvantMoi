@@ -50,6 +50,9 @@ export function SplashScreen({ onDone }: { onDone: () => void }) {
           draggable={false}
         />
       </div>
+      <p className="splash-signature">
+        Made by <strong>ROYAL AMINE</strong>
+      </p>
     </div>
   )
 }

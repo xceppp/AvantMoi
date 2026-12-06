@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<title>AvantMoi — État d’avancement du projet</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  @page { size: A4; margin: 11mm 12mm 13mm 12mm; }
+  :root { --navy: #14204a; --red: #c1121f; --ink: #1b1b1f; --muted: #5d6170; --line: #dfe2ea; --paper: #f5f6fa; --ok: #1f7a4c; --ok-soft: #e3f5eb; --wait: #b45309; --wait-soft: #fff1de; }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: 'Manrope', Arial, sans-serif; color: var(--ink); font-size: 8.5pt; line-height: 1.42; margin: 0; }
+  h1, h2 { font-family: 'Bebas Neue', 'Arial Narrow', sans-serif; font-weight: 400; letter-spacing: .03em; color: var(--navy); margin: 0; }
+  h1 { font-size: 25pt; line-height: 1; }
+  h2 { font-size: 13.5pt; margin: 3.2mm 0 1.4mm; border-bottom: 1.5px solid var(--red); padding-bottom: .6mm; break-after: avoid; }
+  p { margin: 0 0 1.4mm; }
+  ul { margin: 0 0 1.4mm; padding-left: 4mm; }
+  li { margin-bottom: .4mm; }
+  strong { color: var(--navy); }
+  .page { page-break-after: always; }
+  .bar { height: 5px; background: repeating-linear-gradient(-45deg, #c1121f 0 10px, #fff 10px 20px, #1d4ed8 20px 30px, #fff 30px 40px); border-radius: 3px; margin-bottom: 3mm; }
+  .head { display: flex; justify-content: space-between; align-items: center; gap: 5mm; }
+  .head img { width: 58mm; }
+  .eyebrow { font-size: 7pt; letter-spacing: .14em; text-transform: uppercase; color: var(--red); font-weight: 800; }
+  .meta { font-size: 8pt; color: var(--muted); text-align: right; line-height: 1.5; }
+  .meta b { color: var(--navy); }
+  .lead { font-size: 9.3pt; color: var(--ink); background: var(--paper); border-left: 3px solid var(--navy); padding: 2mm 3mm; margin: 2.5mm 0 1mm; }
+  .facts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2mm; margin: 2mm 0; }
+  .facts div { background: var(--navy); color: #fff; border-radius: 2mm; padding: 2mm; text-align: center; font-size: 7.2pt; line-height: 1.3; }
+  .facts b { display: block; font-family: 'Bebas Neue'; font-size: 19pt; font-weight: 400; line-height: 1; color: #fff; }
+  table { width: 100%; border-collapse: collapse; font-size: 7.9pt; margin: .8mm 0 1.5mm; }
+  th { background: var(--navy); color: #fff; text-align: left; padding: 1.2mm 1.8mm; font-weight: 700; }
+  td { border-bottom: 1px solid var(--line); padding: 1.1mm 1.8mm; vertical-align: top; }
+  tr:nth-child(even) td { background: var(--paper); }
+  .shots { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2mm; margin-top: 1.5mm; }
+  .shots figure { margin: 0; text-align: center; }
+  .shots img { width: 100%; height: 50mm; object-fit: cover; object-position: top; border-radius: 2mm; border: 1px solid var(--line); }
+  .shots figcaption { font-size: 6.6pt; color: var(--muted); margin-top: .6mm; line-height: 1.2; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
+  .tag { display: inline-block; font-size: 7pt; font-weight: 800; padding: .3mm 1.8mm; border-radius: 6mm; white-space: nowrap; }
+  .done { background: var(--ok-soft); color: var(--ok); }
+  .doing { background: var(--wait-soft); color: var(--wait); }
+  .todo { background: #ececf2; color: var(--muted); }
+  .src { font-size: 6.8pt; color: var(--muted); }
+  .final { background: var(--navy); color: #fff; border-radius: 2.5mm; padding: 2.5mm 3.5mm; margin-top: 2mm; font-size: 8.6pt; }
+  .final b { color: #fff; }
+</style>
+</head>
+<body>
+
+<!-- ================= PAGE 1 ================= -->
+<section class="page">
+  <div class="bar"></div>
+  <div class="head">
+    <div>
+      <div class="eyebrow">Marketing mobile · Projet de Master · Séance de suivi</div>
+      <h1>État d’avancement du projet</h1>
+    </div>
+    <img src="pdf-assets/logo.png" alt="AvantMoi" />
+  </div>
+  <p class="meta" style="text-align:left;margin-top:1.5mm"><b>Binôme :</b> Amine Boutahar &amp; Yassine Mahmoudi · <b>Encadrante :</b> Pr SLIMANI Hajar · Master Marketing Digital et Stratégie E-commerce, Université Moulay Ismaïl, Meknès · Décembre 2026</p>
+
+  <p class="lead"><strong>AvantMoi</strong> est une application mobile de file d’attente virtuelle pour les salons de coiffure multi-coiffeurs. Le client prend sa place à distance, suit son tour en direct et arrive au bon moment. <strong>Où nous en sommes :</strong> le prototype est <strong>fonctionnel</strong>, avec trois espaces reliés entre eux (client, coiffeur, gérant) et un salon pilote, Barbershop Atlas, à Meknès.</p>
+
+  <div class="facts">
+    <div><b>3</b>espaces fonctionnels : client, coiffeur, gérant</div>
+    <div><b>13</b>écrans capturés en haute résolution</div>
+    <div><b>10</b>versions enregistrées (Git) du 4 au 6 déc. 2026</div>
+    <div><b>47</b>fichiers source · ≈ 7 500 lignes de code</div>
+    <div><b>4</b>onglets de données synchronisés vers Google Sheet</div>
+  </div>
+
+  <h2>Ce que nous avons réalisé dans l’application</h2>
+  <table>
+    <tr><th style="width:15%">Espace</th><th>Fonctionnalités déjà développées et testables</th></tr>
+    <tr><td><strong>Client</strong><br/><span class="src">/client</span></td><td>
+      Connexion par numéro de téléphone (avec indicatif pays), sans mot de passe ; création de compte (nom, ville, bouton « Localiser ma ville ») ·
+      <b>Autour de moi :</b> position GPS, salons réels chargés depuis OpenStreetMap et classés du plus proche au plus loin, recherche par salon, quartier ou ville, carte interactive, favoris, filtre « Files vides » ·
+      Profil de chaque salon ·
+      <b>Prise de place en 3 étapes</b> (1. La coupe · 2. L’attente · 3. Votre place) ·
+      Choix entre « attendre mon coiffeur » et « le premier libre », avec l’estimation de chaque option ·
+      <b>Ticket en direct :</b> personnes devant soi, fourchette d’attente (ex. « 35 à 50 min estimées »), compte à rebours ·
+      Réception de la notification du coiffeur · Historique des coupes ·
+      <b>Fidélité :</b> 10 points par coupe terminée, catalogue de 8 récompenses dans 6 salons, code « À présenter » ·
+      <b>Avis après la coupe :</b> bon avis, mauvais avis ou réclamation au gérant.</td></tr>
+    <tr><td><strong>Coiffeur</strong><br/><span class="src">/barber1</span></td><td>Statut disponible / en pause · file éligible · <b>appeler le suivant</b>, <b>démarrer</b>, <b>terminer</b> le service · marquer un client absent · <b>« Notifier le prochain client »</b> quand la coupe en cours touche à sa fin · note moyenne calculée à partir des avis.</td></tr>
+    <tr><td><strong>Gérant</strong><br/><span class="src">/admin</span></td><td>Six onglets : <b>File d’attente</b> · <b>Avis et réclamations</b> · <b>Menu et prix</b> (ajout, modification, retrait des prestations) · <b>Équipe</b> (création des comptes coiffeurs) · <b>Walk-in</b> (les clients venus sans l’application entrent dans la même file) · <b>Réglages</b>.</td></tr>
+    <tr><td><strong>Règle de file</strong></td><td>Le plus ancien ticket éligible passe en premier ; un client qui demande un coiffeur précis reste dans sa file ; un client « premier disponible » va chez le premier coiffeur libre. L’estimation se calcule à partir du temps restant du coiffeur et de la durée des coupes en attente.</td></tr>
+    <tr><td><strong>Identité</strong></td><td>Nom, logo officiel et slogan <b>« Prenez votre place avant d’arriver »</b> ; écran d’ouverture animé ; charte inspirée du poteau de barbier (rouge, blanc, bleu).</td></tr>
+  </table>
+
+  <h2>Le prototype en images (captures réelles)</h2>
+  <div class="shots">
+    <figure><img src="pdf-assets/02-client-discover.jpg" /><figcaption>Autour de moi : GPS, carte OpenStreetMap</figcaption></figure>
+    <figure><img src="pdf-assets/05-client-compare-waits.jpg" /><figcaption>L’attente : mon coiffeur ou le premier libre</figcaption></figure>
+    <figure><img src="pdf-assets/06-client-ticket-live.jpg" /><figcaption>Ma place : ticket en direct</figcaption></figure>
+    <figure><img src="pdf-assets/07-client-history.jpg" /><figcaption>Historique des coupes</figcaption></figure>
+    <figure><img src="pdf-assets/12-barber-notify.jpg" /><figcaption>Coiffeur : notifier le prochain client</figcaption></figure>
+    <figure><img src="pdf-assets/09-admin-dashboard.jpg" /><figcaption>Gérant : tableau de bord</figcaption></figure>
+  </div>
+</section>
+
+<!-- ================= PAGE 2 ================= -->
+<section>
+  <div class="grid2">
+    <div>
+      <h2>Les 5 spécificités du mobile déjà dans le prototype</h2>
+      <table>
+        <tr><th style="width:26%">Spécificité</th><th>Fonctionnalité réalisée</th></tr>
+        <tr><td><b>Personnel</b></td><td>Compte lié au numéro, coiffeur habituel, historique, points, favoris</td></tr>
+        <tr><td><b>Permanent</b></td><td>Ticket en direct, mis à jour en continu, consultable partout</td></tr>
+        <tr><td><b>Localisable</b></td><td>GPS, salons classés par distance, carte</td></tr>
+        <tr><td><b>Interactif</b></td><td>Notification du coiffeur, avis et réclamations vers le gérant</td></tr>
+        <tr><td><b>Transactionnel</b></td><td>Prise de place, échange de points contre des extras (pas encore de paiement)</td></tr>
+      </table>
+    </div>
+    <div>
+      <h2>Technique et données</h2>
+      <ul>
+        <li><b>Application web mobile</b> : React 19, TypeScript, Vite, React Router.</li>
+        <li><b>Cartographie</b> : Leaflet + données OpenStreetMap (salons réels autour de l’utilisateur).</li>
+        <li><b>Registre cloud</b> : chaque action est synchronisée vers une Google Sheet (Apps Script) dans 4 onglets : <i>Clients, Barbers, Tickets, ActivityLog</i>. Ces données serviront à mesurer les KPI.</li>
+        <li><b>Déploiement</b> : configuration prête pour Vercel et Netlify.</li>
+        <li><b>Données de démonstration</b> : 1 salon en direct (Barbershop Atlas, 2 coiffeurs) et 5 salons simulés à Meknès ; 2 prestations (Coupe homme 25 min, Coupe + masques 40 min, 50 MAD chacune).</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>Chronologie de réalisation (historique Git)</h2>
+  <table>
+    <tr><th style="width:14%">Date</th><th>Étapes réalisées</th></tr>
+    <tr><td><b>4 déc. 2026</b></td><td>Création des trois espaces (client, gérant, coiffeur) · connexion à Google Sheet et synchronisation automatique · un compte par numéro, historique des coupes, thème barbershop · connexion avec indicatif pays · chargement des salons réels autour de l’appareil · carte et navigation salon par salon.</td></tr>
+    <tr><td><b>5 déc. 2026</b></td><td>Logo officiel AvantMoi et écran d’ouverture animé.</td></tr>
+    <tr><td><b>6 déc. 2026</b></td><td>Menu et prix gérés par le gérant · profils des salons · programme de fidélité (points et récompenses) · avis et réclamations après la coupe.</td></tr>
+  </table>
+
+  <h2>Avancement par rapport au guide de réalisation</h2>
+  <table>
+    <tr><th style="width:30%">Exigence du guide</th><th style="width:13%">État</th><th>Ce qui existe aujourd’hui</th></tr>
+    <tr><td>Maquette interactive (au moins un parcours)</td><td><span class="tag done">Réalisé</span></td><td>Prototype fonctionnel : 3 parcours complets (client, coiffeur, gérant) et 13 captures.</td></tr>
+    <tr><td>Identité visuelle, concept, fonctionnalités</td><td><span class="tag done">Réalisé</span></td><td>Logo, slogan, charte graphique ; fonctionnalités ci-dessus.</td></tr>
+    <tr><td>Rapport écrit (6 chapitres)</td><td><span class="tag doing">En cours</span></td><td>Premier dossier de 36 pages structuré selon le guide (chapitres, SWOT, persona, Business Model Canvas, plan de lancement) ; budgets et objectifs encore à l’état d’hypothèses.</td></tr>
+    <tr><td>Enquête utilisateurs</td><td><span class="tag doing">En cours</span></td><td>Questionnaire client (15 questions) et guide d’entretien coiffeurs (10 questions) rédigés ; <b>collecte pas encore lancée</b>.</td></tr>
+    <tr><td>Mini-campagne</td><td><span class="tag doing">En cours</span></td><td>3 visuels maquettés (affiche QR, story, post fidélité) ; pas encore diffusée.</td></tr>
+    <tr><td>Présentation PowerPoint (15 diapositives)</td><td><span class="tag todo">À faire</span></td><td>Contenu des 15 diapositives rédigé dans le dossier ; mise en forme PowerPoint à réaliser.</td></tr>
+  </table>
+
+  <div class="grid2">
+    <div>
+      <h2>Limites actuelles du prototype</h2>
+      <ul>
+        <li>Un seul salon a une file réelle ; les 5 autres sont simulés.</li>
+        <li>Pas de paiement dans l’application.</li>
+        <li>Web app : pas encore publiée sur les stores, pas de notifications push natives.</li>
+        <li>Écran de consentement (loi 09-08) et parcours d’accueil pas encore intégrés.</li>
+        <li>Estimation basée sur la durée prévue de chaque prestation.</li>
+      </ul>
+    </div>
+    <div>
+      <h2>Prochaines étapes</h2>
+      <ul>
+        <li>Lancer l’enquête et les entretiens, puis analyser les réponses.</li>
+        <li>Intégrer le consentement aux données et l’accueil des nouveaux utilisateurs.</li>
+        <li>Ajouter un tableau de bord KPI dans l’espace gérant.</li>
+        <li>Mettre l’application en ligne et la tester avec de vrais clients.</li>
+        <li>Finaliser le rapport et réaliser le PowerPoint.</li>
+      </ul>
+    </div>
+  </div>
+
+  <p class="src" style="margin-top:1mm"><b>Contexte de marché (sources officielles) :</b> en 2024, 91,7 % des ménages marocains sont équipés d’un smartphone et 91,2 % des individus de 5 ans et plus utilisent Internet (ANRT, Enquête TIC 2024-2025) ; Meknès compte 562 000 habitants (HCP, RGPH 2024).</p>
+
+  <div class="final"><b>En résumé :</b> le prototype AvantMoi fonctionne de bout en bout. Un client peut trouver un salon, prendre sa place, suivre son tour et être prévenu par le coiffeur, puis gagner des points et laisser un avis. Le gérant pilote la file, l’équipe, le menu et les walk-ins. La suite du travail porte sur l’enquête terrain, la finalisation du rapport et la présentation.</div>
+</section>
+
+</body>
+</html>

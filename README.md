@@ -1,6 +1,6 @@
 # AvantMoi
 
-Application mobile web pour salons multi-coiffeurs — Amine Boutahar  
+Application mobile web pour salons multi-coiffeurs — Amine Boutahar & Yassine Mahmoudi  
 Master Marketing Digital et Stratégie E-commerce · Université Moulay Ismaïl, Meknès.
 
 ## Routes

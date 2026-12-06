@@ -1,0 +1,893 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<title>AvantMoi — Réponse au guide du projet d’application mobile</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  @page { size: A4; margin: 16mm 15mm 18mm 15mm; }
+  :root {
+    --navy: #14204a; --red: #c1121f; --red-soft: #fde8ea; --ink: #1b1b1f; --muted: #5d6170;
+    --line: #dfe2ea; --paper: #f5f6fa; --ok: #1f7a4c; --ok-soft: #e3f5eb; --wait: #b45309; --wait-soft: #fff1de;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: 'Manrope', Arial, sans-serif; color: var(--ink); font-size: 10.2pt; line-height: 1.5; margin: 0; }
+  h1, h2, h3 { font-family: 'Bebas Neue', 'Arial Narrow', sans-serif; font-weight: 400; letter-spacing: .03em; color: var(--navy); margin: 0; }
+  h1 { font-size: 34pt; line-height: 1; margin-bottom: 4mm; }
+  h2 { font-size: 21pt; margin: 6mm 0 2.5mm; border-bottom: 2px solid var(--red); padding-bottom: 1mm; }
+  h3 { font-size: 14.5pt; margin: 4.5mm 0 1.5mm; }
+  h2, h3 { break-after: avoid; }
+  table.avoid { break-inside: avoid; }
+  .check td { padding: 1.1mm 2mm; font-size: 8.4pt; }
+  p { margin: 0 0 2.2mm; }
+  ul, ol { margin: 0 0 2.5mm; padding-left: 5mm; }
+  li { margin-bottom: .8mm; }
+  strong { color: var(--navy); }
+  .page { page-break-after: always; }
+  .avoid { break-inside: avoid; }
+  .eyebrow { font-size: 8pt; letter-spacing: .14em; text-transform: uppercase; color: var(--red); font-weight: 800; margin-bottom: 1.5mm; }
+  .lead { font-size: 11.5pt; color: var(--muted); }
+  .bar { height: 6px; background: repeating-linear-gradient(-45deg, #c1121f 0 10px, #fff 10px 20px, #1d4ed8 20px 30px, #fff 30px 40px); margin: 0 0 5mm; border-radius: 3px; }
+  table { width: 100%; border-collapse: collapse; margin: 1.5mm 0 4mm; font-size: 9pt; }
+  th { background: var(--navy); color: #fff; text-align: left; font-weight: 700; padding: 1.8mm 2mm; }
+  td { border-bottom: 1px solid var(--line); padding: 1.6mm 2mm; vertical-align: top; }
+  tr:nth-child(even) td { background: var(--paper); }
+  tr { break-inside: avoid; }
+  .ask { background: var(--paper); border-left: 4px solid var(--navy); padding: 2mm 3mm; margin: 1.5mm 0 2.5mm; font-size: 9.2pt; color: var(--muted); }
+  .ask b { color: var(--navy); }
+  .card { border: 1px solid var(--line); border-radius: 3mm; padding: 3mm 4mm; margin: 0 0 3.5mm; break-inside: avoid; }
+  .card h3 { margin-top: 0; }
+  .num { display: inline-block; background: var(--red); color: #fff; font-family: 'Bebas Neue'; font-size: 13pt; width: 8mm; height: 8mm; line-height: 8.4mm; text-align: center; border-radius: 50%; margin-right: 2mm; }
+  .proof { font-size: 8.6pt; color: var(--ok); background: var(--ok-soft); padding: 1mm 2.5mm; border-radius: 2mm; display: inline-block; margin-top: 1mm; }
+  .hyp { font-size: 8.6pt; color: var(--wait); background: var(--wait-soft); padding: 1mm 2.5mm; border-radius: 2mm; display: inline-block; }
+  .note { font-size: 8.6pt; color: var(--muted); font-style: italic; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4mm; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3.5mm; }
+  .shot { text-align: center; break-inside: avoid; }
+  .shot img { width: 100%; border-radius: 3mm; border: 1px solid var(--line); box-shadow: 0 2mm 5mm rgba(0,0,0,.08); }
+  .shot span { display: block; font-size: 7.8pt; color: var(--muted); margin-top: 1mm; line-height: 1.3; }
+  .kpi { background: var(--paper); border-radius: 3mm; padding: 3mm; text-align: center; break-inside: avoid; }
+  .kpi b { display: block; font-family: 'Bebas Neue'; font-size: 22pt; color: var(--red); font-weight: 400; line-height: 1.05; }
+  .kpi span { font-size: 8.2pt; color: var(--muted); }
+  .src { font-size: 7.6pt; color: var(--muted); }
+  .flow { display: flex; align-items: stretch; gap: 1.5mm; margin: 2mm 0 4mm; flex-wrap: wrap; }
+  .flow div { flex: 1; min-width: 22mm; background: var(--navy); color: #fff; border-radius: 2mm; padding: 2mm; font-size: 8pt; text-align: center; position: relative; }
+  .flow div b { display: block; font-family: 'Bebas Neue'; font-size: 12pt; font-weight: 400; color: #fff; letter-spacing: .04em; }
+  .flow div.red { background: var(--red); }
+  /* Cover */
+  .cover { height: 263mm; display: flex; flex-direction: column; justify-content: space-between; }
+  .cover img.logo { width: 120mm; margin-top: 18mm; }
+  .cover .title { font-family: 'Bebas Neue'; font-size: 44pt; color: var(--navy); line-height: .95; }
+  .cover .meta { font-size: 10.5pt; color: var(--muted); line-height: 1.7; }
+  .cover .phones { display: flex; gap: 4mm; justify-content: flex-start; }
+  .cover .phones img { width: 34mm; border-radius: 3mm; border: 1px solid var(--line); box-shadow: 0 3mm 7mm rgba(0,0,0,.12); }
+  /* Positioning map */
+  .map { position: relative; height: 82mm; border: 1px solid var(--line); border-radius: 3mm; background: linear-gradient(var(--line), var(--line)) center/1px 100% no-repeat, linear-gradient(var(--line), var(--line)) center/100% 1px no-repeat, #fff; margin: 2mm 0 4mm; }
+  .map .ax { position: absolute; font-size: 7.6pt; color: var(--muted); font-weight: 700; }
+  .map .pt { position: absolute; transform: translate(-50%, -50%); font-size: 8pt; font-weight: 700; padding: 1mm 2mm; border-radius: 10mm; background: var(--paper); border: 1px solid var(--line); white-space: nowrap; }
+  .map .pt.me { background: var(--red); color: #fff; border-color: var(--red); font-size: 9.5pt; }
+  /* Ads */
+  .ad { border-radius: 4mm; padding: 5mm; color: #fff; break-inside: avoid; display: flex; flex-direction: column; justify-content: space-between; }
+  .ad .big { font-family: 'Bebas Neue'; font-size: 24pt; line-height: 1; letter-spacing: .02em; }
+  .ad .small { font-size: 8.4pt; opacity: .9; }
+  .ad .qr { flex: none; width: 22mm; height: 22mm; background: #fff; border-radius: 2mm; border: 2.5mm solid #fff; outline: 1.2mm dashed var(--navy); outline-offset: -3.2mm; display: flex; align-items: center; justify-content: center; }
+  .ad .qr span { font-family: 'Bebas Neue'; font-size: 16pt; color: var(--navy); }
+  .ad .qr i { background: var(--navy); border-radius: .4mm; }
+  .ad .qr i.o { background: transparent; }
+  .gantt td { padding: 1.2mm 1.4mm; font-size: 8.2pt; }
+  .gantt td.on { background: var(--red) !important; }
+  .gantt td.on2 { background: var(--navy) !important; }
+  .gantt td.on3 { background: var(--ok) !important; }
+  .check td:first-child { width: 42%; }
+  .ok { color: var(--ok); font-weight: 800; }
+  .toc { font-size: 10.2pt; }
+  .toc div { display: flex; justify-content: space-between; border-bottom: 1px dotted var(--line); padding: 1.3mm 0; }
+  .toc div.sub { padding-left: 6mm; font-size: 9.2pt; color: var(--muted); }
+  .persona { display: grid; grid-template-columns: 38mm 1fr; gap: 4mm; border: 1px solid var(--line); border-radius: 3mm; padding: 4mm; break-inside: avoid; }
+  .persona .av { background: var(--navy); color: #fff; border-radius: 3mm; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 3mm; }
+  .persona .av b { font-family: 'Bebas Neue'; font-size: 30pt; color: #fff; font-weight: 400; line-height: 1; }
+  .bmc { display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: auto auto auto; gap: 2mm; font-size: 8.2pt; }
+  .bmc div { border: 1px solid var(--line); border-radius: 2mm; padding: 2mm; background: #fff; }
+  .bmc div b { display: block; color: var(--red); font-size: 8pt; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 1mm; }
+  .bmc .tall { grid-row: span 2; }
+  .bmc .wide { grid-column: span 5; }
+  .bmc .half { grid-column: span 5; display: grid; grid-template-columns: 1fr 1fr; gap: 2mm; border: 0; padding: 0; }
+</style>
+</head>
+<body>
+
+<!-- ============ COUVERTURE ============ -->
+<section class="page cover">
+  <div>
+    <div class="bar"></div>
+    <div class="eyebrow">Marketing mobile · Projet de Master</div>
+    <img class="logo" src="pdf-assets/logo.png" alt="AvantMoi" />
+    <p class="title" style="margin-top:10mm">Projet d’application mobile<br/>Réponse complète au guide de réalisation</p>
+    <p class="lead" style="margin-top:4mm;max-width:150mm">De l’idée d’application à une stratégie marketing argumentée : chaque point demandé par le guide reçoit ici une réponse, appuyée sur le prototype fonctionnel AvantMoi.</p>
+  </div>
+  <div class="phones">
+    <img src="pdf-assets/02-client-discover.jpg" alt="" />
+    <img src="pdf-assets/05-client-compare-waits.jpg" alt="" />
+    <img src="pdf-assets/06-client-ticket-live.jpg" alt="" />
+    <img src="pdf-assets/12-barber-notify.jpg" alt="" />
+  </div>
+  <div class="meta">
+    <b style="color:var(--navy)">Réalisé par :</b> Amine Boutahar &amp; Yassine Mahmoudi<br/>
+    <b style="color:var(--navy)">Encadrante :</b> Pr SLIMANI Hajar<br/>
+    Master Marketing Digital et Stratégie E-commerce · Université Moulay Ismaïl, Meknès<br/>
+    Année universitaire 2026 – 2027
+  </div>
+</section>
+
+<!-- ============ SOMMAIRE ============ -->
+<section class="page">
+  <div class="eyebrow">Sommaire</div>
+  <h1>Sommaire</h1>
+  <div class="toc">
+    <div><span>Introduction — contexte, problème, objectifs</span></div>
+    <div><span>Réponse à la question finale du guide</span></div>
+    <div><span><b>Partie A — Livrable A : la présentation orale (15 diapositives)</b></span></div>
+    <div class="sub"><span>Objectifs du livrable A · Diapositives 1 à 15 · Indicateurs de performance</span></div>
+    <div><span><b>Partie B — Livrable B : le rapport écrit (6 chapitres)</b></span></div>
+    <div class="sub"><span>Chapitre 1 — Concept et opportunité</span></div>
+    <div class="sub"><span>Chapitre 2 — Étude de marché</span></div>
+    <div class="sub"><span>Chapitre 3 — Stratégie marketing</span></div>
+    <div class="sub"><span>Chapitre 4 — Marketing mobile et expérience UX</span></div>
+    <div class="sub"><span>Chapitre 5 — Plan marketing opérationnel</span></div>
+    <div class="sub"><span>Chapitre 6 — Business Model et performance</span></div>
+    <div><span><b>Partie C — Exigences pratiques</b> : trois productions obligatoires · plan de lancement en trois temps</span></div>
+    <div><span>Conclusion générale et perspectives</span></div>
+    <div><span>Bibliographie et sources</span></div>
+    <div><span><b>Annexes</b> : questionnaire · guide d’entretien · grille de résultats · écrans du prototype · visuels publicitaires · planning · budget</span></div>
+    <div><span>Tableau de conformité : chaque exigence du guide → sa réponse</span></div>
+  </div>
+  <p class="note" style="margin-top:6mm">Légende utilisée dans le document : <span class="proof">Preuve dans l’app</span> renvoie à un écran réel du prototype · <span class="hyp">Hypothèse</span> signale un chiffre de travail à confirmer par l’enquête ou le terrain (jamais présenté comme une donnée observée).</p>
+</section>
+
+<!-- ============ INTRODUCTION ============ -->
+<section class="page">
+  <div class="eyebrow">Introduction</div>
+  <h1>Introduction</h1>
+  <h3>Contexte</h3>
+  <p>Au Maroc, le smartphone est devenu un équipement de base : en 2024, <strong>91,7 % des ménages</strong> en possèdent un (94,4 % en milieu urbain) et <strong>91,2 % des individus</strong> de 5 ans et plus utilisent Internet (ANRT, enquête TIC 2024-2025). Dans le même temps, les barbershops et salons de coiffure pour hommes fonctionnent très majoritairement <strong>sans rendez-vous</strong> : le client se présente, découvre la salle d’attente, puis attend ou repart.</p>
+  <h3>Problème</h3>
+  <p>Le client ne connaît ni le nombre de personnes devant lui, ni le temps d’attente réel. Il perd du temps assis au salon, ou abandonne et va ailleurs. Le salon, lui, perd ces clients découragés, gère la file « de mémoire » et doit répondre aux appels « il y a du monde ? » pendant qu’il coupe.</p>
+  <h3>Objectifs du projet</h3>
+  <ul>
+    <li>Permettre au client de <strong>prendre sa place à distance</strong> et d’arriver au bon moment.</li>
+    <li>Donner au salon un <strong>outil de file d’attente</strong> simple, qui intègre aussi les clients qui entrent sans l’application (walk-ins).</li>
+    <li>Créer une <strong>relation durable</strong> client–salon grâce à la fidélité (points, récompenses, coiffeur habituel).</li>
+    <li>Démontrer, avec un prototype réel, une stratégie marketing mobile argumentée et mesurable.</li>
+  </ul>
+  <h3>La solution : AvantMoi</h3>
+  <p><strong>AvantMoi</strong> est une application mobile (web app installable) de file d’attente virtuelle pour salons multi-coiffeurs. Slogan : <strong>« Prenez votre place avant d’arriver »</strong>. Le prototype est fonctionnel et comprend trois espaces : <strong>client</strong> (<code>/client</code>), <strong>gérant</strong> (<code>/admin</code>) et <strong>coiffeur</strong> (<code>/barber1</code>), avec un salon pilote, Barbershop Atlas à Meknès, et une synchronisation des données vers Google Sheet.</p>
+  <h3>Démarche et structure du document</h3>
+  <p>Ce document suit exactement le guide de réalisation de Pr SLIMANI : la partie A répond aux 15 diapositives de la présentation, la partie B aux six chapitres du rapport, la partie C aux exigences pratiques. Pour chaque point, nous rappelons <em>ce que demande le guide</em>, puis <em>notre réponse</em> et la <em>preuve</em> correspondante dans l’application. Un tableau de conformité final récapitule l’ensemble.</p>
+</section>
+
+<!-- ============ QUESTION FINALE ============ -->
+<section class="page">
+  <div class="eyebrow">Question finale du guide</div>
+  <h1>« Une application utile est une application adoptée »</h1>
+  <p class="lead">Le guide demande de répondre clairement à trois questions. Voici nos réponses, qui servent de fil conducteur à tout le projet.</p>
+  <div class="card"><h3><span class="num">1</span>Pourquoi la télécharger ?</h3>
+    <p>Pour <strong>ne plus perdre de temps assis au salon</strong>. En trois étapes (la coupe, l’attente, votre place), le client voit les salons autour de lui, compare le temps d’attente « avec mon coiffeur » ou « avec le premier libre », et prend sa place à distance. Il reçoit une fourchette honnête (ex. « 35 à 50 min estimées ») et le nombre de personnes devant lui.</p>
+    <span class="proof">Preuve : écrans « Autour de moi », « Combien de temps attendre ? », « Ma place »</span></div>
+  <div class="card"><h3><span class="num">2</span>Pourquoi y revenir ?</h3>
+    <p>Parce que la coupe est un <strong>besoin récurrent</strong> (toutes les 2 à 4 semaines) et que l’application récompense la fidélité : <strong>10 points par coupe terminée</strong>, échangeables dès 10 points contre des extras au salon (soin visage, thé à la menthe, huile de barbe, masque capillaire…). Le client retrouve aussi son coiffeur habituel, ses salons favoris et son historique.</p>
+    <span class="proof">Preuve : profil client → Fidélité, Catalogue, « À présenter » · historique des coupes</span></div>
+  <div class="card"><h3><span class="num">3</span>Comment génère-t-elle de la valeur ?</h3>
+    <table>
+      <tr><th style="width:22%">Pour qui</th><th>Valeur créée</th></tr>
+      <tr><td><b>Client</b></td><td>Temps gagné, transparence sur l’attente, alerte avant son tour, récompenses.</td></tr>
+      <tr><td><b>Salon</b></td><td>Moins de clients perdus, file organisée (app + walk-ins dans la même file), moins d’appels, avis et réclamations centralisés, fidélisation clé en main.</td></tr>
+      <tr><td><b>AvantMoi</b></td><td>Client gratuit ; revenus via l’<b>abonnement des salons</b> (offres Pro et Premium), la <b>mise en avant sponsorisée</b> dans « Autour de moi » et, à terme, les récompenses sponsorisées par des marques de soins (chapitre 6).</td></tr>
+    </table></div>
+</section>
+
+<!-- ============ PARTIE A ============ -->
+<section class="page">
+  <div class="eyebrow">Partie A · Livrable A</div>
+  <h1>La présentation orale</h1>
+  <p class="lead">12 à 15 diapositives · 15 à 20 minutes. Une synthèse convaincante à l’oral.</p>
+  <h2>Les quatre objectifs du livrable A</h2>
+  <table>
+    <tr><th style="width:34%">Ce que demande le guide</th><th>Notre réponse</th></tr>
+    <tr><td>Défendre le concept et le marché visé</td><td>Diapos 1 à 5 : problème vécu (attente sans visibilité), marché équipé à plus de 90 % en smartphone, ville pilote Meknès (562 000 habitants), différenciation « sans rendez-vous ».</td></tr>
+    <tr><td>Illustrer l’expérience et le parcours mobile</td><td>Diapos 3, 8 et 9 : démonstration en direct du prototype (parcours client complet + vue coiffeur), 13 captures haute résolution.</td></tr>
+    <tr><td>Présenter la stratégie et le modèle économique</td><td>Diapos 6, 7, 10 à 13 : cible 18–35 ans, positionnement, abonnement salons, plan en trois temps et budget de 5 000 MAD.</td></tr>
+    <tr><td>Convaincre grâce à des preuves visuelles</td><td>Captures d’écran réelles, carte de positionnement, persona, Business Model Canvas, visuels de campagne, tableau de KPI.</td></tr>
+  </table>
+  <h2>Diapositives 1 à 5</h2>
+  <div class="card"><h3><span class="num">1</span>Présentation du projet</h3>
+    <div class="ask"><b>Guide :</b> nom, identité visuelle, équipe, slogan et résumé en une phrase.</div>
+    <ul>
+      <li><b>Nom :</b> AvantMoi — « ma place passe avant moi » : la place est réservée avant que le client n’arrive.</li>
+      <li><b>Identité visuelle :</b> logo bleu marine et rouge avec le « A » en enseigne de barbier (rayures rouge/blanc), bande tricolore du poteau de barbier en en-tête de chaque écran, titres en Bebas Neue.</li>
+      <li><b>Équipe (binôme) :</b> Amine Boutahar et Yassine Mahmoudi — Master Marketing Digital et Stratégie E-commerce, UMI Meknès.</li>
+      <li><b>Slogan :</b> « Prenez votre place avant d’arriver ».</li>
+      <li><b>Résumé en une phrase :</b> AvantMoi permet de prendre sa place chez le coiffeur depuis son téléphone, de suivre son tour en direct et d’arriver juste à temps.</li>
+    </ul></div>
+  <div class="card"><h3><span class="num">2</span>Problématique et opportunité</h3>
+    <div class="ask"><b>Guide :</b> besoin du consommateur, frustration actuelle et intérêt du mobile.</div>
+    <ul>
+      <li><b>Besoin :</b> se faire couper les cheveux sans rendez-vous, au moment qui convient, sans attendre sur place.</li>
+      <li><b>Frustration :</b> salle pleine le samedi, attente inconnue, déplacement inutile, appels sans réponse, impression d’être « passé après » quelqu’un.</li>
+      <li><b>Intérêt du mobile :</b> l’attente change minute par minute ; seul un support personnel, toujours sur soi et localisable peut informer le client là où il est et le prévenir quand son tour approche.</li>
+      <li><b>Opportunité :</b> 91,7 % des ménages équipés en smartphone, des salons encore gérés « de mémoire », peu d’outils pensés pour le sans-rendez-vous.</li>
+    </ul></div>
+  <div class="card"><h3><span class="num">3</span>Présentation de l’application</h3>
+    <div class="ask"><b>Guide :</b> concept, fonctionnalités phares, écrans ou courte démonstration.</div>
+    <table>
+      <tr><th style="width:18%">Espace</th><th>Fonctionnalités phares</th></tr>
+      <tr><td><b>Client</b></td><td>Salons autour de moi (GPS + carte OpenStreetMap), favoris, choix de la coupe (durée, prix en MAD), « mon coiffeur » ou « premier libre », ticket en direct, alerte avant son tour, points et récompenses, historique, avis.</td></tr>
+      <tr><td><b>Coiffeur</b></td><td>Sa file éligible, notifier le prochain client (~10 min avant), appeler, démarrer, terminer, marquer absent.</td></tr>
+      <tr><td><b>Gérant</b></td><td>File d’attente, ajout des walk-ins, équipe, menu et prix, avis et réclamations, synchronisation Google Sheet.</td></tr>
+    </table>
+    <span class="proof">Démonstration en direct · captures 01 à 13 (annexe A4)</span></div>
+  <div class="card"><h3><span class="num">4</span>Étude de marché</h3>
+    <div class="ask"><b>Guide :</b> tendances, besoins observés, potentiel et données d’enquête.</div>
+    <ul>
+      <li><b>Tendances :</b> +6,7 millions d’individus équipés en smartphone et +7,1 millions d’internautes entre 2019 et 2024 (ANRT) ; digitalisation des services de proximité.</li>
+      <li><b>Potentiel :</b> 12 693 salons, barbiers et instituts recensés au Maroc par l’annuaire Coiffeur.ma ; Meknès, 6ᵉ ville du Royaume, compte 562 000 habitants (RGPH 2024) et 10 260 établissements de services dans la préfecture (HCP, CEE 2023/2024).</li>
+      <li><b>Besoins observés et enquête :</b> questionnaire auprès de 100 clients et entretiens avec 5 coiffeurs (méthode, hypothèses et seuils au chapitre 2, questionnaire en annexe A1).</li>
+    </ul></div>
+  <div class="card"><h3><span class="num">5</span>Analyse concurrentielle</h3>
+    <div class="ask"><b>Guide :</b> concurrents directs/indirects, benchmark et différenciation.</div>
+    <p>Concurrents <b>directs</b> : applications de réservation beauté (Planity, Fresha, Booksy) et logiciels de file d’attente génériques (Qminder, Waitwhile). Concurrents <b>indirects</b> : venir et attendre, appeler ou écrire sur WhatsApp, pages Instagram des salons, annuaires (Coiffeur.ma). <b>Différenciation :</b> AvantMoi est la seule solution du benchmark pensée pour le <b>sans-rendez-vous marocain</b> : file en direct + walk-ins + découverte des salons à proximité + fidélité, en français et en dirhams. Benchmark détaillé au chapitre 2.</p></div>
+
+  <h2>Diapositives 6 à 10</h2>
+  <div class="card"><h3><span class="num">6</span>Segmentation et ciblage</h3>
+    <div class="ask"><b>Guide :</b> segments prioritaires et persona du client idéal.</div>
+    <p><b>Segment prioritaire (B2C) :</b> hommes de 18 à 35 ans, urbains, étudiants et jeunes actifs, clients de barbershop toutes les 2 à 4 semaines. <b>Segment prioritaire (B2B) :</b> barbershops de 2 coiffeurs ou plus à Meknès, avec affluence le soir et le week-end. <b>Persona :</b> Yassir, 23 ans, étudiant à Meknès (fiche complète au chapitre 3).</p></div>
+  <div class="card"><h3><span class="num">7</span>Positionnement et valeur</h3>
+    <div class="ask"><b>Guide :</b> promesse centrale et raisons de préférer l’application.</div>
+    <p><b>Promesse :</b> « Votre place vous attend, pas vous. » <b>Raisons de préférer AvantMoi :</b> (1) on garde l’habitude du sans-rendez-vous, (2) une attente estimée honnête sous forme de fourchette, (3) une alerte avant son tour, (4) on peut attendre son coiffeur ou prendre le premier libre, (5) des points à chaque coupe. Carte de positionnement au chapitre 3.</p></div>
+  <div class="card"><h3><span class="num">8</span>Expérience utilisateur (UX)</h3>
+    <div class="ask"><b>Guide :</b> parcours, ergonomie, étapes d’usage et éventuels irritants.</div>
+    <p><b>Parcours :</b> connexion par numéro → salons autour de moi → la coupe → l’attente → votre place → alerte → coupe terminée, +10 points, avis. <b>Ergonomie :</b> étapes numérotées visibles (1. La coupe · 2. L’attente · 3. Votre place), pas de mot de passe, gros boutons, prix et durée affichés. <b>Irritants assumés :</b> estimation qui peut varier si une coupe dure plus longtemps ; client absent à son tour ; pas encore de paiement in-app (réponses au chapitre 4).</p></div>
+  <div class="card"><h3><span class="num">9</span>Les cinq spécificités du mobile</h3>
+    <div class="ask"><b>Guide :</b> personnel, permanent, localisable, interactif, transactionnel.</div>
+    <table>
+      <tr><th style="width:18%">Spécificité</th><th>Application concrète dans AvantMoi</th></tr>
+      <tr><td><b>Personnel</b></td><td>Compte lié au numéro de téléphone, coiffeur habituel, historique, solde de points, favoris.</td></tr>
+      <tr><td><b>Permanent</b></td><td>Le ticket suit le client partout : compte à rebours et estimation mis à jour en continu.</td></tr>
+      <tr><td><b>Localisable</b></td><td>GPS, salons réels classés du plus proche au plus loin (OpenStreetMap), carte, distance (« à 1,1 km de vous »).</td></tr>
+      <tr><td><b>Interactif</b></td><td>Le coiffeur prévient le client ; le client donne un avis ou une réclamation qui arrive chez le gérant.</td></tr>
+      <tr><td><b>Transactionnel</b></td><td>Réservation d’une place dans la file, échange de points contre des extras ; paiement mobile prévu en V2.</td></tr>
+    </table></div>
+  <div class="card"><h3><span class="num">10</span>Business Model</h3>
+    <div class="ask"><b>Guide :</b> sources de revenus, tarification, partenaires et coûts.</div>
+    <p><b>Revenus :</b> abonnement salon (Découverte gratuit · Pro 149 MAD/mois · Premium 299 MAD/mois), mise en avant sponsorisée, récompenses sponsorisées. <b>Client :</b> gratuit. <b>Partenaires :</b> salons, micro-influenceurs, associations étudiantes, marques de soins. <b>Coûts :</b> hébergement, notifications, marketing, démarchage (≈ 2 000 MAD/mois). <span class="hyp">Hypothèses détaillées au chapitre 6</span></p></div>
+
+  <h2>Diapositives 11 à 15</h2>
+  <div class="card"><h3><span class="num">11</span>Stratégie d’acquisition</h3>
+    <div class="ask"><b>Guide :</b> publicité, réseaux sociaux, influenceurs et partenariats.</div>
+    <p><b>Publicité :</b> Instagram/Facebook et TikTok ciblés Meknès 18–35 ans. <b>Réseaux sociaux :</b> contenus « samedi 14 h : 0 minute d’attente », avant/après coupes. <b>Influenceurs :</b> 3 micro-influenceurs locaux (barbers, lifestyle étudiant). <b>Partenariats :</b> chaque salon partenaire affiche un QR code « Prenez votre place » en vitrine et sur le miroir — le salon devient lui-même un canal d’acquisition ; associations étudiantes. <b>ASO :</b> mots-clés « coiffeur », « barber », « file d’attente », « Meknès ».</p></div>
+  <div class="card"><h3><span class="num">12</span>Stratégie de fidélisation</h3>
+    <div class="ask"><b>Guide :</b> notifications, personnalisation, réactivation et récompenses.</div>
+    <p><b>Notifications :</b> alerte « votre tour approche » envoyée par le coiffeur. <b>Personnalisation :</b> coiffeur habituel, favoris, ville. <b>Réactivation :</b> rappel après 3 semaines sans coupe (« Yassine a 10 min d’attente aujourd’hui »). <b>Récompenses :</b> 10 points par coupe, catalogue d’extras par salon dès 10 points, points doublés le premier mois.</p></div>
+  <div class="card"><h3><span class="num">13</span>Lancement et communication</h3>
+    <div class="ask"><b>Guide :</b> actions avant/pendant/après lancement, calendrier et budget.</div>
+    <p><b>Avant (janvier 2027) :</b> enquête, landing page, communauté Instagram, bêta-test avec Barbershop Atlas — 1 000 MAD. <b>Lancement (février 2027) :</b> QR codes en salon, publicité, influenceurs, relais partenaires — 3 000 MAD. <b>Après (mars à mai 2027) :</b> onboarding, messages utiles, récompenses, itérations — 1 000 MAD. <b>Total : 5 000 MAD.</b> Calendrier et budget détaillés au chapitre 5 et en annexes A6–A7.</p></div>
+  <div class="card"><h3><span class="num">14</span>KPI et mesure de performance</h3>
+    <div class="ask"><b>Guide :</b> téléchargements, activation, rétention, conversion, CAC, satisfaction.</div>
+    <p>Tableau ci-après : chaque KPI avec sa <b>formule</b>, sa <b>source de données</b> et sa <b>période de mesure</b>, comme le demande le guide. Atout du projet : toutes les actions de l’application sont déjà enregistrées dans Google Sheet (onglets Clients, Barbers, Tickets, ActivityLog).</p></div>
+  <div class="card"><h3><span class="num">15</span>Conclusion et perspectives</h3>
+    <div class="ask"><b>Guide :</b> forces, limites, pistes de développement et appel à l’action.</div>
+    <p><b>Forces :</b> prototype réellement fonctionnel à 3 rôles, données réelles de salons, fidélité intégrée. <b>Limites :</b> web app (pas encore sur les stores), un seul salon en direct, pas de paiement. <b>Pistes :</b> application native + notifications push, paiement mobile, extension à d’autres villes et à d’autres files (hammam, garage, administrations). <b>Appel à l’action :</b> « Scannez, testez AvantMoi maintenant » (QR vers le prototype).</p></div>
+
+  <h2>Indicateurs de performance à présenter</h2>
+  <div class="ask"><b>Guide :</b> téléchargements, activation, utilisateurs actifs, conversion, rétention, CAC — préciser la formule, la source de données et la période de mesure pour chaque KPI.</div>
+  <table>
+    <tr><th style="width:15%">KPI</th><th style="width:12%">Étape</th><th style="width:28%">Formule</th><th style="width:25%">Source de données</th><th>Période</th></tr>
+    <tr><td><b>Téléchargements</b></td><td>Attraction</td><td>Nombre de comptes clients créés (installations de la web app)</td><td>Google Sheet → onglet Clients</td><td>Hebdomadaire</td></tr>
+    <tr><td><b>Activation</b></td><td>Prise en main</td><td>Clients ayant pris ≥ 1 ticket ÷ clients inscrits × 100</td><td>Onglets Tickets (source « app ») et Clients</td><td>7 jours après inscription</td></tr>
+    <tr><td><b>Utilisateurs actifs</b></td><td>Usage</td><td>Clients distincts ayant pris ≥ 1 ticket dans le mois (MAU — la coupe est mensuelle, le DAU n’est pas pertinent)</td><td>Onglet Tickets</td><td>Mensuelle</td></tr>
+    <tr><td><b>Conversion</b></td><td>Performance</td><td>Tickets terminés (« completed ») ÷ tickets créés × 100</td><td>Onglet Tickets (statuts)</td><td>Hebdomadaire</td></tr>
+    <tr><td><b>Rétention</b></td><td>Fidélisation</td><td>Clients ayant fait une 2ᵉ coupe dans les 30 jours ÷ clients actifs du mois précédent × 100</td><td>Onglet Tickets / historique client</td><td>30 jours (M1), 90 jours (M3)</td></tr>
+    <tr><td><b>CAC</b></td><td>Efficience</td><td>Dépenses d’acquisition de la période ÷ nouveaux clients activés</td><td>Budget campagne + onglet Clients</td><td>Par phase de lancement</td></tr>
+    <tr><td><b>Satisfaction</b></td><td>Qualité</td><td>Moyenne des avis (bon = 5, mauvais = 2, réclamation = 1)</td><td>Avis in-app (onglet Avis du gérant)</td><td>Mensuelle</td></tr>
+  </table>
+</section>
+
+<!-- ============ PARTIE B ============ -->
+<section class="page">
+  <div class="eyebrow">Partie B · Livrable B</div>
+  <h1>Le rapport écrit</h1>
+  <p class="lead">Analyser, démontrer, justifier et documenter. Six chapitres, chacun répondant à une question essentielle du projet.</p>
+  <table>
+    <tr><th style="width:8%">N°</th><th style="width:30%">Chapitre</th><th style="width:30%">Question du guide</th><th>Réponse courte d’AvantMoi</th></tr>
+    <tr><td>1</td><td>Projet et opportunité</td><td>Quel problème résoudre ?</td><td>L’attente invisible et le temps perdu dans les salons sans rendez-vous.</td></tr>
+    <tr><td>2</td><td>Marché et diagnostic</td><td>Existe-t-il une demande ?</td><td>Oui : marché équipé, coupe récurrente, offre locale inexistante sur le walk-in.</td></tr>
+    <tr><td>3</td><td>Stratégie marketing</td><td>Quelle cible et quelle valeur ?</td><td>Hommes 18–35 ans urbains ; « votre place vous attend, pas vous ».</td></tr>
+    <tr><td>4</td><td>Mobile et UX</td><td>Pourquoi cette expérience mobile ?</td><td>Parce que l’information est personnelle, change en continu et doit suivre le client.</td></tr>
+    <tr><td>5</td><td>Plan opérationnel</td><td>Comment lancer et fidéliser ?</td><td>QR codes en salon + réseaux sociaux, puis points et alertes utiles.</td></tr>
+    <tr><td>6</td><td>Business Model et KPI</td><td>Comment créer et mesurer la valeur ?</td><td>Abonnement salons ; KPI mesurés depuis les données réelles de l’app.</td></tr>
+  </table>
+
+  <!-- CHAPITRE 1 -->
+  <h2>Chapitre 1 — Concept et opportunité</h2>
+  <p class="note">Poser la problématique et décrire la solution de manière précise.</p>
+  <h3>1.1 Contexte et problème observé</h3>
+  <p>Dans les barbershops marocains, la règle est le passage sans rendez-vous. Aux heures de pointe (soir, samedi, veilles de fêtes), la salle se remplit sans que personne ne sache combien de temps il faudra attendre. Trois problèmes en découlent : <b>le client perd du temps</b> (ou repart), <b>le salon perd du chiffre d’affaires</b> sur les clients découragés, et <b>la file est gérée de mémoire</b>, ce qui crée des tensions (« j’étais là avant lui »).</p>
+  <h3>1.2 Objectifs et proposition de solution</h3>
+  <p>Objectif : rendre l’attente <b>visible, prévisible et délocalisée</b>. AvantMoi crée une file virtuelle unique par salon, où entrent à la fois les clients de l’application et les walk-ins saisis par le gérant. Un moteur d’estimation calcule pour chaque client une fourchette d’attente à partir du temps restant du coiffeur et de la durée des coupes devant lui. La règle de passage est transparente : « le plus ancien ticket éligible est appelé en premier ; un client qui demande un coiffeur précis reste dans sa file ; un client “premier disponible” peut aller chez n’importe quel coiffeur libre ».</p>
+  <h3>1.3 Fonctionnalités principales</h3>
+  <table>
+    <tr><th style="width:30%">Fonctionnalité</th><th>Description</th></tr>
+    <tr><td>Découverte des salons</td><td>GPS ou recherche (quartier, ville), salons réels OpenStreetMap du plus proche au plus loin, carte, favoris, filtre « files vides ».</td></tr>
+    <tr><td>Choix de la coupe</td><td>Menu du salon avec durée et prix (ex. Coupe homme 25 min, 50 MAD ; Coupe + masques 40 min, 50 MAD).</td></tr>
+    <tr><td>Comparaison des attentes</td><td>« Attendre mon coiffeur » ou « le premier libre », avec l’estimation de chaque option.</td></tr>
+    <tr><td>Ticket en direct</td><td>Personnes devant, fourchette d’attente, compte à rebours, mise à jour automatique.</td></tr>
+    <tr><td>Alerte « votre tour approche »</td><td>Le coiffeur notifie le prochain client environ 10 minutes avant la fin de sa coupe en cours.</td></tr>
+    <tr><td>Fidélité</td><td>10 points par coupe terminée, catalogue d’extras par salon, code « À présenter » au salon.</td></tr>
+    <tr><td>Avis et réclamations</td><td>Après la coupe : bon avis, mauvais avis ou réclamation au gérant ; note moyenne par coiffeur.</td></tr>
+    <tr><td>Espace coiffeur</td><td>File éligible, notifier, appeler, démarrer, terminer, marquer absent.</td></tr>
+    <tr><td>Espace gérant</td><td>File, walk-ins, équipe, menu et prix, avis, synchronisation Google Sheet (registre cloud).</td></tr>
+  </table>
+  <h3>1.4 Bénéfices attendus pour l’utilisateur</h3>
+  <div class="grid2">
+    <div class="card"><b>Client</b><ul><li>Temps libéré : attendre chez soi, au café, en cours.</li><li>Fin de l’incertitude : nombre de personnes et fourchette d’attente.</li><li>Choix : son coiffeur ou le plus rapide.</li><li>Récompenses à chaque coupe.</li></ul></div>
+    <div class="card"><b>Salon (gérant et coiffeurs)</b><ul><li>Moins de clients perdus aux heures de pointe.</li><li>Ordre de passage juste et incontestable.</li><li>Moins d’appels pendant la coupe.</li><li>Retours clients centralisés, données d’activité.</li></ul></div>
+  </div>
+  <h3>1.5 Originalité et valeur créée</h3>
+  <p>L’originalité d’AvantMoi est de <b>ne pas imposer le rendez-vous</b> : il digitalise l’habitude existante (le passage libre) au lieu de la changer. Il combine dans une seule application ce que les concurrents séparent : découverte des salons à proximité, file en direct (y compris walk-ins), alerte, fidélité et avis. Il est conçu pour le contexte local : français, prix en dirhams, numéro de téléphone marocain comme identifiant.</p>
+  <h3>Preuves / livrables du chapitre 1</h3>
+  <p><b>Schéma fonctionnel :</b></p>
+  <div class="flow">
+    <div><b>Client</b>Choisit salon, coupe et coiffeur</div>
+    <div class="red"><b>File AvantMoi</b>Ticket + estimation en direct</div>
+    <div><b>Coiffeur</b>Notifie, appelle, démarre, termine</div>
+    <div class="red"><b>Fin de coupe</b>+10 points · avis</div>
+    <div><b>Gérant</b>Walk-ins, équipe, menu, avis</div>
+    <div class="red"><b>Google Sheet</b>Registre : Clients, Tickets, Journal</div>
+  </div>
+  <p><b>Exemples d’usage :</b></p>
+  <ul>
+    <li><b>Samedi 14 h, Yassir</b> ouvre l’app à la fac : Barbershop Atlas affiche 2 personnes en file. Il prend sa place avec Yassine (35 à 50 min), termine son cours, reçoit l’alerte et arrive au moment où le fauteuil se libère.</li>
+    <li><b>Un client sans smartphone</b> entre au salon : le gérant l’ajoute en walk-in, il prend sa place dans la même file — personne n’est désavantagé.</li>
+    <li><b>Karim, coiffeur</b>, voit qu’il reste environ 8 minutes sur sa coupe : il appuie sur « Notifier le prochain client ».</li>
+  </ul>
+  <div class="grid4">
+    <div class="shot"><img src="pdf-assets/02-client-discover.jpg" /><span>Autour de moi (GPS + carte)</span></div>
+    <div class="shot"><img src="pdf-assets/04-client-service.jpg" /><span>Choix de la coupe</span></div>
+    <div class="shot"><img src="pdf-assets/06-client-ticket-live.jpg" /><span>Ticket en direct</span></div>
+    <div class="shot"><img src="pdf-assets/12-barber-notify.jpg" /><span>Le coiffeur notifie</span></div>
+  </div>
+
+  <!-- CHAPITRE 2 -->
+  <h2 style="page-break-before:always">Chapitre 2 — Étude de marché</h2>
+  <p class="note">Prouver l’existence d’un besoin et comprendre l’environnement.</p>
+  <h3>2.1 Tendances et taille / potentiel du marché</h3>
+  <div class="grid4">
+    <div class="kpi"><b>91,7 %</b><span>des ménages marocains équipés d’un smartphone (94,4 % en urbain) — ANRT 2024</span></div>
+    <div class="kpi"><b>91,2 %</b><span>des individus de 5 ans et plus utilisent Internet — ANRT 2024</span></div>
+    <div class="kpi"><b>12 693</b><span>salons, barbiers et instituts recensés au Maroc — Coiffeur.ma</span></div>
+    <div class="kpi"><b>562 000</b><span>habitants à Meknès, ville pilote — HCP, RGPH 2024</span></div>
+  </div>
+  <ul>
+    <li><b>Tendance 1 — usage mobile massif :</b> entre 2019 et 2024, +6,7 millions d’individus se sont équipés en smartphone et +7,1 millions utilisent Internet (ANRT). Le canal mobile atteint la quasi-totalité de notre cible urbaine.</li>
+    <li><b>Tendance 2 — digitalisation des services de proximité :</b> réservation en ligne, commande, livraison ; les clients attendent désormais de la visibilité en temps réel.</li>
+    <li><b>Tendance 3 — essor des barbershops :</b> soin de l’apparence masculine, barbe, coupes tendance portées par Instagram et TikTok.</li>
+    <li><b>Potentiel local :</b> la préfecture de Meknès compte 35 770 établissements économiques, dont 10 260 dans les services (HCP, CEE 2023/2024). Le nombre exact de salons n’est pas publié par le HCP ; nous le mesurons avec les données OpenStreetMap que l’application charge déjà autour de chaque position.</li>
+  </ul>
+  <p><b>Estimation du potentiel</b> <span class="hyp">Hypothèse</span> : si 1 % des 12 693 établissements recensés adoptent l’offre Pro à 149 MAD, le revenu potentiel est d’environ 127 salons × 149 MAD × 12 = <b>≈ 227 000 MAD par an</b> ; à Meknès seule, l’objectif est de 50 salons partenaires à 12 mois.</p>
+  <h3>2.2 Méthodologie d’enquête utilisateurs</h3>
+  <table>
+    <tr><th style="width:24%">Volet</th><th>Méthode</th></tr>
+    <tr><td><b>Quantitatif — clients</b></td><td>Questionnaire en ligne (Google Forms, 15 questions, 5 minutes), cible : hommes 16–40 ans à Meknès. Objectif : <b>100 réponses</b>. Diffusion : groupes WhatsApp étudiants, Instagram, QR code affiché dans le salon pilote. Échantillonnage de convenance, quotas par âge (16–24, 25–34, 35–40).</td></tr>
+    <tr><td><b>Qualitatif — coiffeurs</b></td><td><b>5 entretiens semi-directifs</b> de 20 minutes avec des gérants et coiffeurs de Meknès (guide d’entretien en annexe A2).</td></tr>
+    <tr><td><b>Test du prototype</b></td><td>Bêta-test avec Barbershop Atlas : 10 clients réalisent le parcours complet ; observation et mini-entretien à la sortie.</td></tr>
+    <tr><td><b>Période</b></td><td>Janvier 2027 (phase « Avant le lancement »).</td></tr>
+  </table>
+  <h3>2.3 Résultats des questionnaires ou entretiens</h3>
+  <p>L’enquête vise à valider cinq hypothèses. Chaque hypothèse a un <b>seuil de validation</b> fixé à l’avance ; les résultats seront saisis dans la grille de l’annexe A3 avec les verbatims.</p>
+  <table>
+    <tr><th style="width:6%">N°</th><th style="width:44%">Hypothèse à valider</th><th style="width:20%">Question(s)</th><th>Seuil de validation</th></tr>
+    <tr><td>H1</td><td>Les clients attendent souvent plus de 20 minutes au salon.</td><td>Q4, Q5</td><td>≥ 50 % déclarent plus de 20 min</td></tr>
+    <tr><td>H2</td><td>Il est déjà arrivé aux clients de repartir à cause de l’attente.</td><td>Q6</td><td>≥ 40 % répondent oui</td></tr>
+    <tr><td>H3</td><td>Les clients utiliseraient une file virtuelle.</td><td>Q9</td><td>≥ 60 % « probablement » ou « certainement »</td></tr>
+    <tr><td>H4</td><td>Les clients tiennent à leur coiffeur habituel.</td><td>Q3</td><td>≥ 50 % ont un coiffeur habituel</td></tr>
+    <tr><td>H5</td><td>Les récompenses incitent à revenir.</td><td>Q12</td><td>≥ 50 % jugent les points motivants</td></tr>
+    <tr><td>H6</td><td>Les gérants paieraient pour réduire les clients perdus.</td><td>Entretiens</td><td>≥ 3 gérants sur 5 intéressés à 149 MAD/mois</td></tr>
+  </table>
+  <p><b>Enseignements attendus et décisions associées :</b> si H3 est validée, le lancement est confirmé ; si H4 est forte, l’option « attendre mon coiffeur » reste mise en avant (déjà le cas dans le prototype) ; si H6 est faible, l’offre Découverte gratuite est prolongée et la monétisation passe d’abord par la mise en avant sponsorisée.</p>
+  <h3>2.4 Benchmark des concurrents</h3>
+  <table>
+    <tr><th style="width:17%">Concurrent</th><th style="width:11%">Type</th><th style="width:16%">Modèle</th><th style="width:28%">Limite pour notre cible</th><th>Avantage AvantMoi</th></tr>
+    <tr><td>Venir et attendre</td><td>Indirect</td><td>Statu quo</td><td>Temps perdu, abandon</td><td>Arriver au bon moment</td></tr>
+    <tr><td>Appel / WhatsApp</td><td>Indirect</td><td>Gratuit</td><td>Pas d’estimation, coiffeur interrompu</td><td>Estimation automatique, zéro appel</td></tr>
+    <tr><td>Instagram du salon</td><td>Indirect</td><td>Vitrine</td><td>Pas de file ni de fidélité</td><td>Vitrine + file + points</td></tr>
+    <tr><td>Coiffeur.ma</td><td>Indirect</td><td>Annuaire de salons</td><td>Trouver un salon, pas l’attente en direct</td><td>Découverte + attente en temps réel</td></tr>
+    <tr><td>Planity, Fresha, Booksy</td><td>Direct</td><td>Réservation de rendez-vous</td><td>Créneau à heure fixe, peu adapté au passage libre</td><td>File sans rendez-vous + walk-ins</td></tr>
+    <tr><td>Qminder, Waitwhile</td><td>Direct</td><td>Logiciel de file (B2B)</td><td>Générique, pas de découverte des salons ni de fidélité client</td><td>App grand public + fidélité + contexte local</td></tr>
+  </table>
+  <h3>2.5 Diagnostic SWOT argumenté</h3>
+  <table class="avoid">
+    <tr><th style="width:50%">Forces</th><th>Faiblesses</th></tr>
+    <tr><td><ul><li>Prototype fonctionnel à 3 rôles, démontrable.</li><li>Adapté au sans-rendez-vous, sans changer les habitudes.</li><li>Walk-ins intégrés : le salon garde un seul outil.</li><li>Fidélité et avis intégrés ; gratuit pour le client.</li></ul></td><td><ul><li>Valeur client dépendante de l’adoption par les salons (effet réseau).</li><li>Web app : pas encore sur les stores, pas de push natif.</li><li>Estimation basée sur des durées moyennes.</li><li>Équipe réduite.</li></ul></td></tr>
+    <tr><th>Opportunités</th><th>Menaces</th></tr>
+    <tr><td><ul><li>Pénétration smartphone supérieure à 90 %.</li><li>Peu d’acteurs sur le sans-rendez-vous au Maroc.</li><li>Extension à d’autres files : hammams, garages, cliniques, administrations.</li><li>Partenariats avec des marques de soins masculins.</li></ul></td><td><ul><li>Arrivée d’un acteur international de la réservation.</li><li>Réticence de certains salons face à la technologie.</li><li>Habitude de « passer voir » sans application.</li><li>Clients qui ne viennent pas à leur tour (absents).</li></ul></td></tr>
+  </table>
+  <p><b>Lecture stratégique :</b> nos forces (prototype, adéquation au sans-rendez-vous) permettent de saisir l’opportunité d’un marché local peu servi ; la faiblesse principale (effet réseau) est traitée par une acquisition <b>salon par salon</b> via les QR codes, et la menace des absents par le statut « absent » déjà présent dans l’espace coiffeur.</p>
+
+  <!-- CHAPITRE 3 -->
+  <h2 style="page-break-before:always">Chapitre 3 — Stratégie marketing</h2>
+  <p class="note">Déterminer à qui s’adresser et comment se différencier.</p>
+  <h3>3.1 Segmentation du marché</h3>
+  <table>
+    <tr><th style="width:22%">Segment</th><th style="width:38%">Description</th><th style="width:22%">Attrait</th><th>Choix</th></tr>
+    <tr><td>Jeunes urbains connectés</td><td>Hommes 18–35 ans, étudiants et jeunes actifs, coupe toutes les 2–4 semaines</td><td>Très fort : mobile, fréquence, sensibles au temps</td><td><b>Cible principale</b></td></tr>
+    <tr><td>Actifs pressés</td><td>Hommes 30–50 ans, cadres, pause déjeuner ou fin de journée</td><td>Fort : valeur du temps élevée</td><td>Cible secondaire</td></tr>
+    <tr><td>Parents</td><td>Coupe des enfants le week-end</td><td>Moyen</td><td>Plus tard</td></tr>
+    <tr><td>Salons multi-coiffeurs (B2B)</td><td>Barbershops de 2 coiffeurs ou plus, forte affluence</td><td>Très fort : clients perdus aux heures de pointe</td><td><b>Cible B2B principale</b></td></tr>
+    <tr><td>Salons à 1 coiffeur</td><td>Petits salons de quartier</td><td>Moyen</td><td>Offre Découverte gratuite</td></tr>
+  </table>
+  <h3>3.2 Cible principale et personas</h3>
+  <div class="persona">
+    <div class="av"><b>YASSIR</b>23 ans · Meknès<br/>Étudiant en master</div>
+    <div>
+      <p><b>Profil :</b> vit en colocation à Hamria, smartphone Android toujours en main, actif sur Instagram et TikTok, budget serré (50 MAD par coupe).</p>
+      <p><b>Habitudes :</b> coupe toutes les 2 semaines chez le même coiffeur (Yassine), le samedi après-midi.</p>
+      <p><b>Frustrations :</b> « Le samedi, je peux attendre une heure. Parfois je repars et je reviens le soir, et c’est encore plein. »</p>
+      <p><b>Objectifs :</b> garder son coiffeur, ne pas perdre son après-midi, être toujours net pour les sorties.</p>
+      <p><b>Ce qu’AvantMoi lui apporte :</b> il prend sa place avec Yassine depuis la fac, reçoit l’alerte et cumule des points pour un soin visage offert.</p>
+    </div>
+  </div>
+  <div class="persona" style="margin-top:3mm">
+    <div class="av" style="background:var(--red)"><b>AMINE</b>38 ans · Meknès<br/>Gérant de barbershop</div>
+    <div>
+      <p><b>Profil :</b> gère Barbershop Atlas avec 2 coiffeurs (Yassine, Karim).</p>
+      <p><b>Frustrations :</b> clients qui repartent devant une salle pleine, téléphone qui sonne pendant les coupes, disputes sur l’ordre de passage.</p>
+      <p><b>Objectifs :</b> remplir les heures creuses, garder ses clients, organiser la file.</p>
+      <p><b>Ce qu’AvantMoi lui apporte :</b> une file unique (app + walk-ins), les avis de ses clients, un programme de fidélité sans effort, un registre Google Sheet de toute l’activité.</p>
+    </div>
+  </div>
+  <h3>3.3 Positionnement et proposition de valeur</h3>
+  <p><b>Phrase de positionnement :</b> pour les jeunes urbains qui vont chez le coiffeur sans rendez-vous, AvantMoi est l’application de file d’attente qui permet de prendre sa place à distance et d’arriver juste à temps, contrairement aux applications de rendez-vous qui imposent un créneau fixe.</p>
+  <p><b>Proposition de valeur :</b> « Votre place vous attend, pas vous. » — gain de temps (fonctionnel), fin de l’incertitude (émotionnel), récompenses et coiffeur habituel (relationnel).</p>
+  <p><b>Carte de positionnement :</b></p>
+  <div class="map avoid">
+    <span class="ax" style="left:2mm;top:50%;transform:translateY(-120%)">◀ Rendez-vous à heure fixe</span>
+    <span class="ax" style="right:2mm;top:50%;transform:translateY(-120%)">Sans rendez-vous (passage libre) ▶</span>
+    <span class="ax" style="left:50%;top:1.5mm;transform:translateX(4%)">▲ Service complet (file, alertes, fidélité, avis)</span>
+    <span class="ax" style="left:50%;bottom:1.5mm;transform:translateX(4%)">▼ Simple information / vitrine</span>
+    <span class="pt" style="left:22%;top:26%">Planity · Fresha · Booksy</span>
+    <span class="pt" style="left:64%;top:32%">Qminder · Waitwhile</span>
+    <span class="pt" style="left:36%;top:76%">Coiffeur.ma</span>
+    <span class="pt" style="left:56%;top:84%">Instagram des salons</span>
+    <span class="pt" style="left:80%;top:68%">Appel / WhatsApp</span>
+    <span class="pt" style="left:88%;top:88%">Venir et attendre</span>
+    <span class="pt me" style="left:82%;top:18%">AvantMoi</span>
+  </div>
+  <h3>3.4 Objectifs SMART</h3>
+  <table>
+    <tr><th style="width:5%">N°</th><th style="width:40%">Objectif</th><th style="width:18%">Indicateur</th><th style="width:14%">Échéance</th><th>Justification</th></tr>
+    <tr><td>1</td><td>Signer 10 salons partenaires à Meknès</td><td>Salons actifs</td><td>Fin avril 2027</td><td>Démarchage de 3 salons par semaine, taux de signature visé 25 %</td></tr>
+    <tr><td>2</td><td>Atteindre 1 000 clients inscrits</td><td>Onglet Clients</td><td>Fin avril 2027</td><td>10 salons × ~100 clients réguliers exposés au QR code</td></tr>
+    <tr><td>3</td><td>40 % d’activation sous 7 jours</td><td>Activation</td><td>Chaque semaine dès février</td><td>L’inscription se fait souvent au salon, au moment du besoin</td></tr>
+    <tr><td>4</td><td>30 % de rétention à 30 jours</td><td>Rétention M1</td><td>Mars 2027</td><td>Fréquence de coupe de 2–4 semaines + points</td></tr>
+    <tr><td>5</td><td>CAC ≤ 5 MAD par client activé</td><td>CAC</td><td>Fin février 2027</td><td>3 000 MAD de lancement pour 600 clients activés</td></tr>
+    <tr><td>6</td><td>Satisfaction ≥ 4 / 5</td><td>Avis in-app</td><td>Mensuel</td><td>Seuil de qualité avant extension à une 2ᵉ ville</td></tr>
+  </table>
+  <p class="hyp">Objectifs chiffrés : hypothèses de travail, à recalibrer après l’enquête de janvier 2027.</p>
+  <h3>3.5 Parcours client et points de friction</h3>
+  <table>
+    <tr><th style="width:16%">Étape</th><th style="width:30%">Action du client</th><th style="width:27%">Point de friction</th><th>Réponse d’AvantMoi</th></tr>
+    <tr><td>Découverte</td><td>Voit le QR code au salon ou une pub Instagram</td><td>« Encore une appli à installer »</td><td>Web app : s’ouvre directement, sans store</td></tr>
+    <tr><td>Inscription</td><td>Numéro, nom, ville</td><td>Peur des données, mot de passe oublié</td><td>Pas de mot de passe ; ville saisie ou localisée au choix</td></tr>
+    <tr><td>Choix du salon</td><td>Autour de moi, favoris</td><td>Ne pas trouver son salon</td><td>Recherche par salon, quartier ou ville + carte</td></tr>
+    <tr><td>Prise de place</td><td>Coupe → attente → place</td><td>Trop d’étapes</td><td>3 étapes numérotées ; chaque bouton inscrit immédiatement</td></tr>
+    <tr><td>Attente</td><td>Suit son ticket</td><td>Estimation qui change</td><td>Fourchette min–max honnête + heure de mise à jour</td></tr>
+    <tr><td>Arrivée</td><td>Reçoit l’alerte, vient</td><td>Arriver en retard</td><td>Alerte ~10 min avant ; statut « absent » si besoin</td></tr>
+    <tr><td>Après la coupe</td><td>+10 points, avis</td><td>Oublier les points</td><td>Points crédités automatiquement, catalogue visible</td></tr>
+  </table>
+
+  <!-- CHAPITRE 4 -->
+  <h2 style="page-break-before:always">Chapitre 4 — Marketing mobile et expérience UX</h2>
+  <p class="note">Relier les fonctionnalités aux spécificités du canal mobile.</p>
+  <h3>4.1 Cinq spécificités du mobile : applications concrètes</h3>
+  <table>
+    <tr><th style="width:15%">Spécificité</th><th style="width:43%">Application concrète</th><th style="width:22%">Effet marketing</th><th>Preuve</th></tr>
+    <tr><td><b>Personnel</b></td><td>Compte unique lié au numéro ; coiffeur habituel mémorisé ; historique des coupes ; solde de points ; salons favoris.</td><td>Personnalisation, relation individuelle</td><td>Profil, Historique (capture 07)</td></tr>
+    <tr><td><b>Permanent</b></td><td>Le ticket reste accessible partout ; estimation et compte à rebours mis à jour en continu.</td><td>Présence continue, attente libérée</td><td>Ma place (capture 06)</td></tr>
+    <tr><td><b>Localisable</b></td><td>GPS, salons réels du plus proche au plus loin, carte, distance, ville détectée à l’inscription.</td><td>Marketing de proximité</td><td>Autour de moi (capture 02)</td></tr>
+    <tr><td><b>Interactif</b></td><td>Notification du coiffeur au client ; avis/réclamation transmis au gérant ; note par coiffeur.</td><td>Dialogue, écoute client</td><td>Coiffeur (capture 12), Avis admin</td></tr>
+    <tr><td><b>Transactionnel</b></td><td>Réservation d’une place dans la file ; échange de points contre des extras ; paiement mobile en V2.</td><td>Conversion, monétisation</td><td>Service, Récompenses</td></tr>
+  </table>
+  <h3>4.2 Architecture et interfaces essentielles</h3>
+  <table>
+    <tr><th style="width:20%">Espace (route)</th><th>Écrans</th></tr>
+    <tr><td><b>Client</b> (<code>/client</code>)</td><td>Connexion / inscription → Autour de moi (découverte, carte, favoris) → Salon (la coupe) → L’attente (comparaison) → Ma place (ticket en direct) → Terminé (avis) → Historique · Profil (coordonnées, fidélité, catalogue, « À présenter »).</td></tr>
+    <tr><td><b>Coiffeur</b> (<code>/barber1</code>)</td><td>Connexion → Statut → Actions (notifier, appeler, démarrer, terminer, absent) → Ma file éligible → Profil (note moyenne).</td></tr>
+    <tr><td><b>Gérant</b> (<code>/admin</code>)</td><td>Connexion → onglets File d’attente · Avis et réclamations · Menu et prix · Équipe · Walk-in · Réglages (Google Sheet).</td></tr>
+    <tr><td><b>Données</b></td><td>État local sur l’appareil + synchronisation Google Sheet (Clients, Barbers, Tickets, ActivityLog) ; salons réels via OpenStreetMap.</td></tr>
+  </table>
+  <h3>4.3 Parcours de navigation et ergonomie</h3>
+  <div class="flow">
+    <div><b>1</b>Connexion par numéro</div><div><b>2</b>Autour de moi</div><div><b>3</b>La coupe</div><div class="red"><b>4</b>L’attente</div><div class="red"><b>5</b>Votre place</div><div><b>6</b>Alerte</div><div><b>7</b>+10 points · avis</div>
+  </div>
+  <div class="grid4">
+    <div class="shot"><img src="pdf-assets/01-client-login.jpg" /><span>1. Connexion</span></div>
+    <div class="shot"><img src="pdf-assets/03-client-salon-home.jpg" /><span>3. Le salon et la coupe</span></div>
+    <div class="shot"><img src="pdf-assets/05-client-compare-waits.jpg" /><span>4. Combien de temps attendre ?</span></div>
+    <div class="shot"><img src="pdf-assets/07-client-history.jpg" /><span>7. Historique et points</span></div>
+  </div>
+  <p style="margin-top:3mm"><b>Justification UX :</b></p>
+  <ul>
+    <li><b>Progression visible :</b> les étapes « 1. La coupe · 2. L’attente · 3. Votre place » sont affichées en permanence (loi de la visibilité de l’état du système).</li>
+    <li><b>Effort minimal :</b> pas de mot de passe ; un seul champ téléphone pour se reconnecter ; « chaque bouton vous inscrit tout de suite ».</li>
+    <li><b>Honnêteté :</b> une fourchette (35 à 50 min) plutôt qu’un chiffre unique, pour éviter la déception.</li>
+    <li><b>Mobile first :</b> gros boutons arrondis, contrastes forts (noir, blanc, rouge), titres lisibles, une action principale par écran.</li>
+    <li><b>Ancrage culturel :</b> bande du poteau de barbier, français simple, prix en dirhams, numéros marocains.</li>
+  </ul>
+  <h3>4.4 Personnalisation, interaction et conversion</h3>
+  <ul>
+    <li><b>Personnalisation :</b> salutation par le prénom (« Bonjour Amine »), coiffeur habituel présélectionné, favoris, ville, historique.</li>
+    <li><b>Interaction :</b> alerte du coiffeur, avis en un geste après la coupe, réclamation directe au gérant, notifications ciblées par compte.</li>
+    <li><b>Conversion :</b> l’action cible (prendre une place) est atteinte en 3 écrans ; la comparaison « mon coiffeur / premier libre » réduit l’hésitation ; la fin de coupe déclenche automatiquement les points, ce qui prépare la visite suivante.</li>
+  </ul>
+  <h3>4.5 Consentement et protection des données</h3>
+  <table>
+    <tr><th style="width:26%">Principe</th><th>Application dans AvantMoi</th></tr>
+    <tr><td><b>Cadre légal</b></td><td>Loi marocaine n° 09-08 relative à la protection des personnes physiques à l’égard du traitement des données à caractère personnel ; autorité de contrôle : CNDP. Déclaration du traitement à effectuer auprès de la CNDP avant le lancement commercial.</td></tr>
+    <tr><td><b>Minimisation</b></td><td>Données strictement nécessaires : numéro, nom, ville, tickets, avis. Pas d’e-mail, pas de mot de passe, pas de données bancaires.</td></tr>
+    <tr><td><b>Consentement géolocalisation</b></td><td>La position n’est demandée que sur action du client (« Localiser ma ville », « Actualiser ma position ») via l’autorisation du téléphone ; en cas de refus, la saisie manuelle reste possible (déjà en place dans le prototype).</td></tr>
+    <tr><td><b>Consentement à l’inscription</b></td><td>Case à cocher non pré-cochée : « J’accepte que mes données soient utilisées pour gérer ma place et mes points » + case séparée et facultative pour les offres promotionnelles (à ajouter en V2).</td></tr>
+    <tr><td><b>Transparence et droits</b></td><td>Page « Vos données » : finalités, durée de conservation (12 mois après la dernière activité), droits d’accès, de rectification et d’opposition, contact pour la suppression du compte.</td></tr>
+    <tr><td><b>Sécurité</b></td><td>Accès gérant et coiffeur réservés aux numéros enregistrés ; registre Google Sheet accessible au seul gérant.</td></tr>
+  </table>
+
+  <!-- CHAPITRE 5 -->
+  <h2 style="page-break-before:always">Chapitre 5 — Plan marketing opérationnel</h2>
+  <p class="note">Expliquer comment lancer l’application et construire son adoption.</p>
+  <h3>5.1 Stratégie d’acquisition</h3>
+  <p>AvantMoi est une plateforme à deux faces : sans salons, pas de clients ; sans clients, pas d’intérêt pour les salons. La stratégie est donc <b>« salon d’abord »</b> : chaque salon signé apporte ses propres clients grâce au QR code.</p>
+  <table>
+    <tr><th style="width:22%">Levier</th><th style="width:48%">Action</th><th>Cible</th></tr>
+    <tr><td>Démarchage terrain</td><td>Démonstration du prototype aux gérants, cas témoin Barbershop Atlas, 1er mois offert</td><td>Salons (B2B)</td></tr>
+    <tr><td>QR code en salon</td><td>Affiche vitrine + sticker miroir « Prenez votre place sans attendre »</td><td>Clients des salons partenaires</td></tr>
+    <tr><td>Publicité sociale</td><td>Meta (Instagram/Facebook) et TikTok, ciblage Meknès, hommes 18–35 ans</td><td>Cible principale</td></tr>
+    <tr><td>Influence</td><td>3 micro-influenceurs locaux (barbers, lifestyle étudiant) : vidéo « samedi sans attente »</td><td>Jeunes urbains</td></tr>
+    <tr><td>Partenariats</td><td>Associations étudiantes (UMI), événement « Samedi sans attente »</td><td>Étudiants</td></tr>
+    <tr><td>ASO / SEO</td><td>Mots-clés coiffeur, barber, file d’attente, Meknès ; fiche Google des salons avec lien AvantMoi</td><td>Recherche active</td></tr>
+  </table>
+  <h3>5.2 Activation / onboarding</h3>
+  <p>L’activation est définie comme <b>la première place prise</b> (premier usage réellement utile). Elle est favorisée par :</p>
+  <ul>
+    <li><b>L’inscription au moment du besoin :</b> le client scanne le QR code dans le salon ou devant la vitrine et prend sa place tout de suite.</li>
+    <li><b>Une inscription en 3 champs</b> (numéro, nom, ville) sans mot de passe.</li>
+    <li><b>Un onboarding de 3 écrans</b> : « Choisissez votre salon » · « Prenez votre place à distance » · « Gagnez 10 points par coupe ».</li>
+    <li><b>Un bonus de bienvenue</b> : points doublés sur la première coupe.</li>
+  </ul>
+  <h3>5.3 Fidélisation, engagement et réactivation</h3>
+  <table>
+    <tr><th style="width:22%">Mécanisme</th><th>Fonctionnement</th></tr>
+    <tr><td>Récompenses</td><td>10 points par coupe ; extras dès 10 points (soin visage, thé, cire, masque) ; 20 points pour l’huile de barbe ; code « À présenter » au salon.</td></tr>
+    <tr><td>Messages utiles</td><td>Alerte « votre tour approche » ; confirmation de fin de coupe et des points gagnés.</td></tr>
+    <tr><td>Personnalisation</td><td>Coiffeur habituel présélectionné, salons favoris, historique.</td></tr>
+    <tr><td>Réactivation</td><td>Rappel à J+21 sans coupe : « Ça fait 3 semaines — Yassine a 10 min d’attente aujourd’hui » ; offre ciblée sur les heures creuses.</td></tr>
+    <tr><td>Écoute</td><td>Avis après chaque coupe ; réclamation traitée par le gérant ; amélioration continue du service.</td></tr>
+  </table>
+  <h3>5.4 Campagnes, canaux et partenariats</h3>
+  <table>
+    <tr><th style="width:20%">Campagne</th><th style="width:34%">Message</th><th style="width:22%">Canal</th><th>Objectif</th></tr>
+    <tr><td>« Votre place vous attend »</td><td>Prenez votre place avant d’arriver</td><td>QR vitrine et miroir</td><td>Inscriptions en salon</td></tr>
+    <tr><td>« Samedi, 0 minute »</td><td>Le samedi aussi, arrivez juste à temps</td><td>Stories Instagram, TikTok</td><td>Notoriété, téléchargements</td></tr>
+    <tr><td>« 10 points = un soin offert »</td><td>Chaque coupe vous rapporte</td><td>Post Instagram, in-app</td><td>Rétention</td></tr>
+    <tr><td>« Samedi sans attente »</td><td>Événement avec une association étudiante</td><td>Campus UMI, WhatsApp</td><td>Activation de groupe</td></tr>
+  </table>
+  <p>Visuels de campagne : annexe A5.</p>
+  <h3>5.5 Calendrier opérationnel et budget</h3>
+  <table class="gantt">
+    <tr><th style="width:36%">Action</th><th>Janv.</th><th>Févr.</th><th>Mars</th><th>Avril</th><th>Mai</th></tr>
+    <tr><td>Enquête clients + entretiens coiffeurs</td><td class="on"></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>Landing page + communauté Instagram</td><td class="on"></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>Bêta-test Barbershop Atlas</td><td class="on"></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>Démarchage des salons</td><td class="on"></td><td class="on2"></td><td class="on2"></td><td class="on2"></td><td></td></tr>
+    <tr><td>QR codes en salon + publicité + influenceurs</td><td></td><td class="on2"></td><td></td><td></td><td></td></tr>
+    <tr><td>Événement « Samedi sans attente »</td><td></td><td class="on2"></td><td></td><td></td><td></td></tr>
+    <tr><td>Points doublés, réactivation, itérations</td><td></td><td></td><td class="on3"></td><td class="on3"></td><td class="on3"></td></tr>
+    <tr><td>Bilan KPI et décision 2ᵉ ville</td><td></td><td></td><td></td><td></td><td class="on3"></td></tr>
+  </table>
+  <p class="note">Rouge : avant le lancement · bleu : lancement · vert : après le lancement.</p>
+  <table>
+    <tr><th style="width:24%">Phase</th><th style="width:56%">Postes</th><th>Budget</th></tr>
+    <tr><td>Avant (janvier)</td><td>Landing page et domaine 300 · impression QR pour le salon pilote 200 · incitation enquête (2 coupes tirées au sort) 100 · contenus Instagram sponsorisés 400</td><td>1 000 MAD</td></tr>
+    <tr><td>Lancement (février)</td><td>Publicité Meta 1 200 · TikTok 600 · 3 micro-influenceurs 900 · kits QR pour 10 salons 300</td><td>3 000 MAD</td></tr>
+    <tr><td>Après (mars–mai)</td><td>Contenus sponsorisés de rétention 600 · événement étudiant 400</td><td>1 000 MAD</td></tr>
+    <tr><td><b>Total</b></td><td></td><td><b>5 000 MAD</b></td></tr>
+  </table>
+  <p class="hyp">Montants : hypothèses de budget étudiant, à ajuster selon les devis réels.</p>
+
+  <!-- CHAPITRE 6 -->
+  <h2 style="page-break-before:always">Chapitre 6 — Business Model et performance</h2>
+  <p class="note">Évaluer la logique économique et les résultats attendus.</p>
+  <h3>6.1 Business Model Canvas</h3>
+  <div class="bmc avoid">
+    <div class="tall"><b>Partenaires clés</b>Salons partenaires · micro-influenceurs · associations étudiantes · marques de soins masculins · OpenStreetMap (données) · hébergeur</div>
+    <div><b>Activités clés</b>Développement de l’app · démarchage des salons · animation des réseaux sociaux · support</div>
+    <div class="tall"><b>Proposition de valeur</b>Client : prendre sa place à distance, arriver juste à temps, gagner des points.<br/>Salon : file organisée (app + walk-ins), moins de clients perdus, avis, fidélité clé en main.</div>
+    <div><b>Relation client</b>Self-service · alertes utiles · programme de points · réclamations traitées</div>
+    <div class="tall"><b>Segments</b>Hommes 18–35 ans urbains (B2C, gratuit) · barbershops multi-coiffeurs (B2B, payant)</div>
+    <div><b>Ressources clés</b>Prototype et code · moteur d’estimation · données de file · réseau de salons</div>
+    <div><b>Canaux</b>QR code en salon · Instagram/TikTok · démarchage terrain · bouche-à-oreille</div>
+    <div class="half">
+      <div><b>Structure de coûts</b>Hébergement et domaine · notifications · marketing · démarchage (transport, impressions) · comptes développeur stores (V2)</div>
+      <div><b>Sources de revenus</b>Abonnement salon (Pro, Premium) · mise en avant sponsorisée · récompenses sponsorisées par des marques · commission sur paiement (V2)</div>
+    </div>
+  </div>
+  <h3>6.2 Sources de revenus et coûts</h3>
+  <div class="grid2">
+    <div>
+      <table>
+        <tr><th>Offre salon</th><th>Prix / mois</th><th>Contenu</th></tr>
+        <tr><td><b>Découverte</b></td><td>0 MAD</td><td>1 coiffeur, file et walk-ins</td></tr>
+        <tr><td><b>Pro</b></td><td>149 MAD</td><td>Jusqu’à 4 coiffeurs, avis, fidélité, registre Google Sheet</td></tr>
+        <tr><td><b>Premium</b></td><td>299 MAD</td><td>Coiffeurs illimités, mise en avant « Autour de moi », statistiques</td></tr>
+      </table>
+      <p class="note">Le client utilise AvantMoi gratuitement : c’est la condition de l’adoption.</p>
+    </div>
+    <div>
+      <table>
+        <tr><th>Coût mensuel</th><th>Montant</th></tr>
+        <tr><td>Hébergement et domaine</td><td>250 MAD</td></tr>
+        <tr><td>Notifications (SMS / WhatsApp)</td><td>300 MAD</td></tr>
+        <tr><td>Marketing récurrent</td><td>1 000 MAD</td></tr>
+        <tr><td>Démarchage (transport, impressions)</td><td>450 MAD</td></tr>
+        <tr><td><b>Total</b></td><td><b>2 000 MAD</b></td></tr>
+      </table>
+    </div>
+  </div>
+  <h3>6.3 Hypothèses de tarification et de rentabilité</h3>
+  <ul>
+    <li><b>Prix Pro à 149 MAD/mois :</b> équivaut à 3 coupes à 50 MAD. Si l’application évite la perte de 3 clients par mois, l’abonnement est remboursé — argument de vente simple pour le gérant.</li>
+    <li><b>Revenu moyen par salon payant (ARPU) :</b> 180 MAD/mois (mix de 80 % Pro et 20 % Premium).</li>
+    <li><b>Seuil de rentabilité :</b> 2 000 MAD ÷ 180 MAD ≈ <b>12 salons payants</b>.</li>
+  </ul>
+  <table class="avoid">
+    <tr><th>Horizon</th><th>Salons partenaires</th><th>dont payants</th><th>Revenu mensuel</th><th>Coûts mensuels</th><th>Résultat mensuel</th></tr>
+    <tr><td>Mois 3</td><td>10</td><td>4</td><td>720 MAD</td><td>2 000 MAD</td><td>− 1 280 MAD</td></tr>
+    <tr><td>Mois 6</td><td>25</td><td>12</td><td>2 160 MAD</td><td>2 000 MAD</td><td>+ 160 MAD</td></tr>
+    <tr><td>Mois 12</td><td>50</td><td>30</td><td>5 400 MAD</td><td>2 200 MAD</td><td>+ 3 200 MAD</td></tr>
+  </table>
+  <p class="hyp">Projection : hypothèses de travail (hors rémunération de l’équipe fondatrice), à valider par les entretiens gérants (H6).</p>
+  <h3>6.4 Indicateurs et tableau de bord marketing</h3>
+  <table>
+    <tr><th style="width:18%">KPI</th><th style="width:15%">Cible à 3 mois</th><th style="width:15%">Fréquence</th><th style="width:22%">Source</th><th>Décision si sous la cible</th></tr>
+    <tr><td>Inscriptions</td><td>1 000</td><td>Hebdo</td><td>Onglet Clients</td><td>Plus de QR codes, relance influenceurs</td></tr>
+    <tr><td>Activation (7 j)</td><td>40 %</td><td>Hebdo</td><td>Tickets / Clients</td><td>Simplifier l’onboarding, bonus 1ʳᵉ coupe</td></tr>
+    <tr><td>MAU</td><td>500</td><td>Mensuel</td><td>Tickets</td><td>Campagne de réactivation</td></tr>
+    <tr><td>Conversion</td><td>≥ 80 %</td><td>Hebdo</td><td>Statuts tickets</td><td>Analyser les absences, ajuster l’alerte</td></tr>
+    <tr><td>Rétention M1</td><td>30 %</td><td>Mensuel</td><td>Historique</td><td>Renforcer récompenses et rappels</td></tr>
+    <tr><td>CAC</td><td>≤ 5 MAD</td><td>Par phase</td><td>Budget / Clients</td><td>Couper les canaux les moins efficaces</td></tr>
+    <tr><td>Satisfaction</td><td>≥ 4 / 5</td><td>Mensuel</td><td>Avis in-app</td><td>Traiter les réclamations, former les coiffeurs</td></tr>
+    <tr><td>Salons payants</td><td>4 (12 à M6)</td><td>Mensuel</td><td>Abonnements</td><td>Prolonger l’essai, revoir l’offre</td></tr>
+  </table>
+  <h3>6.5 Risques, limites et perspectives</h3>
+  <table>
+    <tr><th style="width:28%">Risque / limite</th><th style="width:14%">Niveau</th><th>Réponse</th></tr>
+    <tr><td>Faible adoption par les salons</td><td>Élevé</td><td>Offre gratuite, 1er mois offert, cas témoin Barbershop Atlas, démonstration terrain</td></tr>
+    <tr><td>Estimation d’attente imprécise</td><td>Moyen</td><td>Fourchette min–max, mise à jour en continu, alerte manuelle du coiffeur</td></tr>
+    <tr><td>Clients absents à leur tour</td><td>Moyen</td><td>Statut « absent », alerte ~10 min avant ; à terme, pénalité de points</td></tr>
+    <tr><td>Concurrent international</td><td>Moyen</td><td>Ancrage local, sans-rendez-vous, réseau de salons de quartier</td></tr>
+    <tr><td>Données personnelles</td><td>Moyen</td><td>Loi 09-08, déclaration CNDP, minimisation, consentement</td></tr>
+    <tr><td>Web app sans push natif</td><td>Faible</td><td>Application native Android/iOS en V2</td></tr>
+  </table>
+  <p><b>Perspectives :</b> app native avec push, paiement mobile ; extension à Fès puis aux grandes villes ; autres files (hammams, garages, cliniques).</p>
+</section>
+
+<!-- ============ PARTIE C ============ -->
+<section class="page">
+  <div class="eyebrow">Partie C · Exigences pratiques</div>
+  <h1>Trois productions concrètes obligatoires</h1>
+  <p class="lead">« Les étudiants doivent démontrer leur projet, et pas seulement le décrire. »</p>
+  <div class="card"><h3><span class="num">1</span>Enquête utilisateurs — identifier le besoin et tester l’intérêt de la cible</h3>
+    <p><b>Méthode :</b> questionnaire en ligne auprès de 100 clients (annexe A1) + 5 entretiens avec des coiffeurs et gérants (annexe A2) + bêta-test du prototype avec 10 clients. <b>Résultats :</b> grille de validation des hypothèses H1 à H6 et verbatims (annexe A3). <b>Enseignements :</b> décisions associées à chaque hypothèse (chapitre 2.3).</p></div>
+  <div class="card"><h3><span class="num">2</span>Maquette interactive — au moins un parcours utilisateur essentiel</h3>
+    <p>Nous dépassons l’exigence : AvantMoi n’est pas une maquette mais un <b>prototype fonctionnel</b>, démontrable en direct. Il couvre <b>trois parcours complets</b> : client (de la découverte du salon aux points gagnés), coiffeur (de la file à la notification) et gérant (file, walk-ins, équipe, menu, avis). <b>À remettre :</b> 13 écrans haute résolution (annexe A4) et démonstration du prototype pendant la soutenance.</p></div>
+  <div class="card"><h3><span class="num">3</span>Mini-campagne — actions de lancement cohérentes</h3>
+    <p><b>Visuels :</b> affiche QR vitrine, story Instagram, post fidélité (annexe A5). <b>Ciblage :</b> hommes 18–35 ans, Meknès, intérêts barbershop, mode masculine, vie étudiante. <b>Budget :</b> 5 000 MAD sur trois phases (annexe A7). <b>KPI :</b> installations, CAC, taux d’activation, rétention.</p></div>
+
+  <h2 style="page-break-before:always">Plan marketing de lancement : trois temps</h2>
+  <div class="grid3">
+    <div class="card" style="border-top:5px solid var(--red)"><div class="eyebrow">Avant le lancement</div><h3>Préparer</h3><p><b>Actions :</b> enquête, landing page, communauté Instagram, bêta-test avec Barbershop Atlas.</p><p><b>KPI :</b> intention d’usage (≥ 60 % à Q9), 200 inscriptions sur la liste d’attente, 10 retours de bêta-test.</p><p><b>Période :</b> janvier 2027 · 1 000 MAD</p></div>
+    <div class="card" style="border-top:5px solid var(--navy)"><div class="eyebrow">Au lancement</div><h3>Acquérir</h3><p><b>Actions :</b> ASO, QR codes dans 10 salons, publicité Meta et TikTok, 3 micro-influenceurs, relais associations étudiantes.</p><p><b>KPI :</b> 600 installations, CAC ≤ 5 MAD, 40 % d’activation.</p><p><b>Période :</b> février 2027 · 3 000 MAD</p></div>
+    <div class="card" style="border-top:5px solid var(--ok)"><div class="eyebrow">Après le lancement</div><h3>Fidéliser</h3><p><b>Actions :</b> onboarding, alertes utiles, points doublés le 1er mois, réactivation à J+21, itérations selon les avis.</p><p><b>KPI :</b> rétention M1 30 %, conversion ≥ 80 %, satisfaction ≥ 4 / 5.</p><p><b>Période :</b> mars à mai 2027 · 1 000 MAD</p></div>
+  </div>
+</section>
+
+<!-- ============ CONCLUSION ============ -->
+<section class="page">
+  <div class="eyebrow">Conclusion</div>
+  <h1>Conclusion générale et perspectives</h1>
+  <p>AvantMoi répond à un problème concret et quotidien : l’attente invisible dans les salons de coiffure sans rendez-vous. Le projet s’appuie sur un marché massivement équipé en smartphone (plus de 90 % des ménages) et sur un besoin récurrent, la coupe de cheveux toutes les deux à quatre semaines.</p>
+  <p>Sa force principale est d’être <b>démontré et non seulement décrit</b> : le prototype fonctionnel relie client, coiffeur et gérant dans une file unique, exploite les cinq spécificités du mobile (personnel, permanent, localisable, interactif, transactionnel) et enregistre chaque action, ce qui rend les KPI mesurables dès le premier jour.</p>
+  <p>La stratégie retenue — cibler les hommes de 18 à 35 ans en ville, acquérir les clients salon par salon grâce aux QR codes, puis les fidéliser par les points et les alertes utiles — repose sur un budget de lancement réaliste de 5 000 MAD et un modèle économique où le client ne paie rien et où le salon s’abonne parce qu’il récupère des clients.</p>
+  <p><b>Limites assumées :</b> la valeur dépend de l’adoption par les salons, les estimations reposent sur des durées moyennes, l’application n’est pas encore native et n’intègre pas le paiement ; les chiffres de marché sur les salons restent à affiner et l’enquête doit confirmer nos hypothèses.</p>
+  <p><b>Pistes de développement :</b> application native avec notifications push, paiement mobile, écran de consentement et onboarding intégrés, extension à d’autres villes puis à d’autres files d’attente.</p>
+  <div class="card" style="background:var(--navy);color:#fff;border:0;margin-top:5mm">
+    <h3 style="color:#fff">Réponse finale</h3>
+    <p style="color:#fff;margin:0">On télécharge AvantMoi pour <b style="color:#fff">ne plus attendre</b>, on y revient parce que <b style="color:#fff">chaque coupe rapporte</b>, et il crée de la valeur parce que <b style="color:#fff">les salons ne perdent plus leurs clients</b>.<br/><br/><b style="color:#fff">Appel à l’action : scannez le QR code et prenez votre place avant d’arriver.</b></p>
+  </div>
+
+  <h2>Bibliographie et sources</h2>
+  <ol style="font-size:9pt">
+    <li>ANRT — Agence Nationale de Réglementation des Télécommunications, <i>Enquête de collecte des indicateurs TIC auprès des ménages et des individus 2024-2025</i>, juillet 2025. anrt.ma</li>
+    <li>ANRT, <i>Équipement et usages des TIC par les ménages et les individus — Synthèse</i>, octobre 2025. anrt.ma</li>
+    <li>HCP — Haut-Commissariat au Plan, <i>Recensement Général de la Population et de l’Habitat 2024 — Principaux résultats</i>, décembre 2024. hcp.ma</li>
+    <li>HCP, <i>Cartographie des Établissements Économiques (CEE 2023/2024) — Principaux résultats par commune</i> ; Direction provinciale de Meknès, note sur les principaux résultats, janvier 2025. hcp.ma</li>
+    <li>Coiffeur.ma, <i>Ouvrir un salon de coiffure au Maroc : démarches et budget</i>, 2026 (recensement de 12 693 salons, barbiers et instituts).</li>
+    <li>Loi n° 09-08 du 18 février 2009 relative à la protection des personnes physiques à l’égard du traitement des données à caractère personnel ; CNDP, cndp.ma.</li>
+    <li>SLIMANI H., <i>Projet d’application mobile — Guide de réalisation</i>, Marketing mobile, Master, UMI.</li>
+    <li>OpenStreetMap contributors, données cartographiques des salons, openstreetmap.org.</li>
+    <li>Osterwalder A., Pigneur Y., <i>Business Model Generation</i>, Wiley, 2010.</li>
+    <li>Nielsen J., <i>10 Usability Heuristics for User Interface Design</i>, Nielsen Norman Group.</li>
+  </ol>
+</section>
+
+<!-- ============ ANNEXES ============ -->
+<section class="page">
+  <div class="eyebrow">Annexes</div>
+  <h1>Annexes</h1>
+  <h2>A1 — Questionnaire clients (Google Forms)</h2>
+  <p class="note">Introduction : « Étudiants en Master Marketing Digital à l’UMI, nous testons une application qui permet de prendre sa place chez le coiffeur à distance. 5 minutes, réponses anonymes. »</p>
+  <ol style="font-size:9.2pt">
+    <li>Quel âge avez-vous ? (16–24 · 25–34 · 35–40 · plus de 40)</li>
+    <li>À quelle fréquence allez-vous chez le coiffeur ? (chaque semaine · toutes les 2 semaines · toutes les 3–4 semaines · moins souvent)</li>
+    <li>Avez-vous un coiffeur habituel ? (oui, toujours le même · oui, le plus souvent · non)</li>
+    <li>Quand y allez-vous le plus souvent ? (matin · après-midi · soir · samedi · dimanche)</li>
+    <li>Combien de temps attendez-vous en général avant votre coupe ? (moins de 10 min · 10–20 · 20–40 · 40–60 · plus d’1 h)</li>
+    <li>Vous est-il déjà arrivé de repartir sans vous faire couper à cause de l’attente ? (jamais · parfois · souvent)</li>
+    <li>Comment savez-vous aujourd’hui s’il y a du monde ? (je passe voir · j’appelle · WhatsApp · je ne sais pas)</li>
+    <li>Sur une échelle de 1 à 5, à quel point l’attente au salon vous dérange-t-elle ?</li>
+    <li>Utiliseriez-vous une application pour prendre votre place à distance et être prévenu avant votre tour ? (certainement · probablement · je ne sais pas · probablement pas · certainement pas)</li>
+    <li>Qu’est-ce qui compte le plus pour vous ? (classer : connaître l’attente · garder mon coiffeur · prix · proximité · récompenses)</li>
+    <li>Préférez-vous attendre votre coiffeur habituel ou passer avec le premier disponible ?</li>
+    <li>Des points à chaque coupe, échangeables contre un soin offert, vous donneraient-ils envie de revenir ? (1 à 5)</li>
+    <li>Quelles informations accepteriez-vous de donner ? (numéro · nom · ville · position GPS)</li>
+    <li>Sur quels réseaux sociaux êtes-vous le plus actif ? (Instagram · TikTok · Facebook · Snapchat · autre)</li>
+    <li>Une suggestion ou une frustration à partager ? (réponse libre)</li>
+  </ol>
+  <h2>A2 — Guide d’entretien coiffeurs et gérants</h2>
+  <ol style="font-size:9.2pt">
+    <li>Présentez votre salon : nombre de coiffeurs, horaires, clientèle.</li>
+    <li>Comment gérez-vous aujourd’hui l’ordre de passage ?</li>
+    <li>À quels moments la salle est-elle pleine ? Que se passe-t-il alors ?</li>
+    <li>Combien de clients estimez-vous perdre par semaine à cause de l’attente ?</li>
+    <li>Recevez-vous des appels « il y a du monde ? » pendant les coupes ?</li>
+    <li>Avez-vous déjà eu des tensions sur l’ordre de passage ?</li>
+    <li>Démonstration d’AvantMoi : qu’en pensez-vous ? Qu’est-ce qui vous plaît, vous inquiète ?</li>
+    <li>Qui, dans le salon, utiliserait l’application (gérant, coiffeurs) ?</li>
+    <li>Un programme de points vous semble-t-il utile ? Quels extras pourriez-vous offrir ?</li>
+    <li>Combien seriez-vous prêt à payer par mois ? 149 MAD vous semble-t-il acceptable ?</li>
+  </ol>
+  <h2>A3 — Grille de résultats et verbatims</h2>
+  <table class="avoid">
+    <tr><th style="width:8%">Hyp.</th><th style="width:30%">Indicateur</th><th style="width:14%">Seuil</th><th style="width:14%">Résultat</th><th style="width:12%">Validée ?</th><th>Verbatim représentatif</th></tr>
+    <tr><td>H1</td><td>% attendant plus de 20 min</td><td>≥ 50 %</td><td>… %</td><td>…</td><td>« … »</td></tr>
+    <tr><td>H2</td><td>% déjà repartis</td><td>≥ 40 %</td><td>… %</td><td>…</td><td>« … »</td></tr>
+    <tr><td>H3</td><td>% intention d’usage</td><td>≥ 60 %</td><td>… %</td><td>…</td><td>« … »</td></tr>
+    <tr><td>H4</td><td>% avec coiffeur habituel</td><td>≥ 50 %</td><td>… %</td><td>…</td><td>« … »</td></tr>
+    <tr><td>H5</td><td>% motivés par les points</td><td>≥ 50 %</td><td>… %</td><td>…</td><td>« … »</td></tr>
+    <tr><td>H6</td><td>Gérants intéressés à 149 MAD</td><td>≥ 3 / 5</td><td>… / 5</td><td>…</td><td>« … »</td></tr>
+  </table>
+  <p class="note">Grille complétée après la collecte (janvier 2027) ; les réponses brutes sont exportées depuis Google Forms.</p>
+</section>
+
+<section class="page">
+  <h2>A4 — Écrans du prototype</h2>
+  <p class="note">Captures réelles de l’application AvantMoi (prototype fonctionnel, données du salon pilote).</p>
+  <div class="grid4">
+    <div class="shot"><img src="pdf-assets/01-client-login.jpg" /><span>01 · Client — connexion</span></div>
+    <div class="shot"><img src="pdf-assets/02-client-discover.jpg" /><span>02 · Client — autour de moi</span></div>
+    <div class="shot"><img src="pdf-assets/03-client-salon-home.jpg" /><span>03 · Client — salon</span></div>
+    <div class="shot"><img src="pdf-assets/04-client-service.jpg" /><span>04 · Client — la coupe</span></div>
+    <div class="shot"><img src="pdf-assets/05-client-compare-waits.jpg" /><span>05 · Client — l’attente</span></div>
+    <div class="shot"><img src="pdf-assets/06-client-ticket-live.jpg" /><span>06 · Client — ma place</span></div>
+    <div class="shot"><img src="pdf-assets/07-client-history.jpg" /><span>07 · Client — historique</span></div>
+    <div class="shot"><img src="pdf-assets/08-admin-login.jpg" /><span>08 · Gérant — connexion</span></div>
+    <div class="shot"><img src="pdf-assets/09-admin-dashboard.jpg" /><span>09 · Gérant — tableau de bord</span></div>
+    <div class="shot"><img src="pdf-assets/10-barber-login.jpg" /><span>10 · Coiffeur — connexion</span></div>
+    <div class="shot"><img src="pdf-assets/11-barber-queue.jpg" /><span>11 · Coiffeur — file</span></div>
+    <div class="shot"><img src="pdf-assets/12-barber-notify.jpg" /><span>12 · Coiffeur — notifier</span></div>
+  </div>
+  <div class="shot" style="margin-top:4mm"><img src="pdf-assets/13-client-discover-desktop.jpg" style="max-height:95mm;object-fit:cover;object-position:top" /><span>13 · Version ordinateur — découverte des salons</span></div>
+</section>
+
+<section class="page">
+  <h2>A5 — Visuels publicitaires de la mini-campagne</h2>
+  <div class="grid3">
+    <div class="ad" style="background:var(--navy);height:118mm">
+      <div><div class="small" style="letter-spacing:.14em;text-transform:uppercase">Affiche vitrine · A3</div>
+      <div style="background:#fff;border-radius:2mm;padding:2mm;margin:3mm 0"><img src="pdf-assets/logo.png" style="width:100%" /></div>
+      <div class="big">Votre place vous attend, pas vous.</div></div>
+      <div style="display:flex;gap:3mm;align-items:center">
+        <div class="qr"><span>QR</span></div>
+        <div class="small">Scannez, prenez votre place, revenez au bon moment.</div>
+      </div>
+    </div>
+    <div class="ad" style="background:linear-gradient(165deg,#0d0d0d 0%,#1c1c1c 45%,#3a0a0f 100%);height:118mm">
+      <div><div class="small" style="letter-spacing:.14em;text-transform:uppercase">Story Instagram / TikTok · 9:16</div>
+      <div class="big" style="font-size:40pt;margin-top:6mm;color:#fff">Samedi<br/>14 h</div>
+      <div class="big" style="color:#ff4d5a;font-size:30pt">0 minute<br/>d’attente.</div></div>
+      <div><div class="small">Prenez votre place depuis la fac, arrivez quand c’est votre tour.</div>
+      <div style="background:#c1121f;border-radius:10mm;text-align:center;padding:2mm;margin-top:3mm;font-weight:800;font-size:9pt">Glissez vers le haut · AvantMoi</div></div>
+    </div>
+    <div class="ad" style="background:#c1121f;height:118mm">
+      <div><div class="small" style="letter-spacing:.14em;text-transform:uppercase">Post Instagram · 1:1 · fidélité</div>
+      <div class="big" style="font-size:54pt;margin-top:6mm">10</div>
+      <div class="big">points = un soin visage offert</div></div>
+      <div><div class="small">Chaque coupe terminée vous rapporte 10 points chez Barbershop Atlas, Medina Barber, Barber Room…</div>
+      <div style="background:#fff;color:#c1121f;border-radius:10mm;text-align:center;padding:2mm;margin-top:3mm;font-weight:800;font-size:9pt">Prenez votre place avant d’arriver</div></div>
+    </div>
+  </div>
+  <table style="margin-top:4mm">
+    <tr><th style="width:18%">Visuel</th><th style="width:28%">Ciblage</th><th style="width:22%">Diffusion</th><th style="width:12%">Budget</th><th>KPI</th></tr>
+    <tr><td>Affiche vitrine QR</td><td>Clients des salons partenaires</td><td>Vitrine + sticker miroir, 10 salons</td><td>500 MAD</td><td>Scans, inscriptions en salon</td></tr>
+    <tr><td>Story « Samedi 14 h »</td><td>Hommes 18–35 ans, Meknès, intérêts barbershop, mode, vie étudiante</td><td>Instagram, TikTok, influenceurs</td><td>2 700 MAD</td><td>Portée, clics, installations, CAC</td></tr>
+    <tr><td>Post « 10 points »</td><td>Abonnés + utilisateurs inscrits</td><td>Instagram, in-app</td><td>600 MAD</td><td>Rétention M1, points échangés</td></tr>
+  </table>
+
+  <h2>A6 — Planning détaillé</h2>
+  <table>
+    <tr><th style="width:18%">Semaine</th><th style="width:52%">Actions</th><th>Responsable / livrable</th></tr>
+    <tr><td>Janv. S1–S2</td><td>Mise en ligne du questionnaire, entretiens coiffeurs, landing page</td><td>Équipe · résultats d’enquête</td></tr>
+    <tr><td>Janv. S3–S4</td><td>Bêta-test Barbershop Atlas, corrections, démarchage de 6 salons</td><td>Équipe · retours bêta</td></tr>
+    <tr><td>Févr. S1</td><td>Installation des QR codes, lancement des publicités</td><td>Équipe · 10 salons équipés</td></tr>
+    <tr><td>Févr. S2–S3</td><td>Vidéos des influenceurs, événement « Samedi sans attente »</td><td>Influenceurs, association</td></tr>
+    <tr><td>Févr. S4</td><td>Premier bilan CAC et activation, réallocation du budget</td><td>Tableau de bord</td></tr>
+    <tr><td>Mars – Avril</td><td>Points doublés, réactivation J+21, nouvelles récompenses, itérations</td><td>Rétention, avis</td></tr>
+    <tr><td>Mai</td><td>Bilan KPI complet, décision d’extension à Fès</td><td>Rapport de performance</td></tr>
+  </table>
+
+  <h2>A7 — Budget détaillé</h2>
+  <table>
+    <tr><th style="width:44%">Poste</th><th style="width:20%">Phase</th><th style="width:16%">Montant</th><th>Part</th></tr>
+    <tr><td>Landing page et nom de domaine</td><td>Avant</td><td>300 MAD</td><td>6 %</td></tr>
+    <tr><td>Impressions QR (salon pilote + 10 salons)</td><td>Avant / Lancement</td><td>500 MAD</td><td>10 %</td></tr>
+    <tr><td>Incitation enquête (2 coupes offertes)</td><td>Avant</td><td>100 MAD</td><td>2 %</td></tr>
+    <tr><td>Contenus Instagram sponsorisés</td><td>Avant / Après</td><td>1 000 MAD</td><td>20 %</td></tr>
+    <tr><td>Publicité Meta (Instagram/Facebook)</td><td>Lancement</td><td>1 200 MAD</td><td>24 %</td></tr>
+    <tr><td>Publicité TikTok</td><td>Lancement</td><td>600 MAD</td><td>12 %</td></tr>
+    <tr><td>3 micro-influenceurs</td><td>Lancement</td><td>900 MAD</td><td>18 %</td></tr>
+    <tr><td>Événement étudiant « Samedi sans attente »</td><td>Après</td><td>400 MAD</td><td>8 %</td></tr>
+    <tr><td><b>Total</b></td><td></td><td><b>5 000 MAD</b></td><td><b>100 %</b></td></tr>
+  </table>
+</section>
+
+<!-- ============ CONFORMITÉ ============ -->
+<section>
+  <div class="eyebrow">Récapitulatif</div>
+  <h1>Tableau de conformité au guide</h1>
+  <p class="lead">Chaque exigence du guide de Pr SLIMANI et l’endroit où elle reçoit une réponse.</p>
+  <table class="check">
+    <tr><th>Exigence du guide</th><th>Réponse dans ce document</th><th style="width:9%">État</th></tr>
+    <tr><td>Livrable A — défendre, illustrer, présenter, convaincre</td><td>Partie A, objectifs du livrable</td><td class="ok">✔</td></tr>
+    <tr><td>Diapos 1 à 5 : projet, problématique, application, marché, concurrence</td><td>Partie A, diapositives 1 à 5</td><td class="ok">✔</td></tr>
+    <tr><td>Diapos 6 à 10 : ciblage, positionnement, UX, 5 spécificités, business model</td><td>Partie A, diapositives 6 à 10</td><td class="ok">✔</td></tr>
+    <tr><td>Diapos 11 à 15 : acquisition, fidélisation, lancement, KPI, conclusion</td><td>Partie A, diapositives 11 à 15</td><td class="ok">✔</td></tr>
+    <tr><td>KPI : téléchargements, activation, actifs, conversion, rétention, CAC + formule, source, période</td><td>Partie A, tableau des indicateurs ; chapitre 6.4</td><td class="ok">✔</td></tr>
+    <tr><td>Architecture du rapport : 6 questions essentielles</td><td>Partie B, tableau d’ouverture</td><td class="ok">✔</td></tr>
+    <tr><td>Ch. 1 : contexte, objectifs, fonctionnalités, bénéfices, originalité · schéma fonctionnel, exemples d’usage</td><td>Chapitre 1.1 à 1.5 + preuves</td><td class="ok">✔</td></tr>
+    <tr><td>Ch. 2 : tendances, méthodologie, résultats, benchmark, SWOT · sources, tableaux</td><td>Chapitre 2.1 à 2.5</td><td class="ok">✔</td></tr>
+    <tr><td>Ch. 3 : segmentation, personas, positionnement, SMART, parcours et frictions · carte de positionnement</td><td>Chapitre 3.1 à 3.5</td><td class="ok">✔</td></tr>
+    <tr><td>Ch. 4 : 5 spécificités, architecture, navigation, personnalisation, consentement · maquettes, justification UX</td><td>Chapitre 4.1 à 4.5</td><td class="ok">✔</td></tr>
+    <tr><td>Ch. 5 : acquisition, onboarding, fidélisation, campagnes, calendrier et budget · plan 3 phases</td><td>Chapitre 5.1 à 5.5</td><td class="ok">✔</td></tr>
+    <tr><td>Ch. 6 : BMC, revenus et coûts, rentabilité, tableau de bord, risques · hypothèses financières</td><td>Chapitre 6.1 à 6.5</td><td class="ok">✔</td></tr>
+    <tr><td>Corps du rapport : page de garde, sommaire, introduction, 6 chapitres, conclusion, bibliographie</td><td>Couverture, sommaire, introduction, partie B, conclusion, bibliographie</td><td class="ok">✔</td></tr>
+    <tr><td>Annexes : questionnaire et guide d’entretien · résultats et verbatims · écrans · visuels, planning, budget</td><td>Annexes A1 à A7</td><td class="ok">✔</td></tr>
+    <tr><td>Production 1 : enquête utilisateurs (résultats, méthode, enseignements)</td><td>Partie C · chapitre 2.2–2.3 · annexes A1–A3</td><td class="ok">✔</td></tr>
+    <tr><td>Production 2 : maquette interactive (écrans et démonstration)</td><td>Prototype fonctionnel · annexe A4</td><td class="ok">✔</td></tr>
+    <tr><td>Production 3 : mini-campagne (visuels, ciblage, budget, KPI)</td><td>Partie C · annexes A5 et A7</td><td class="ok">✔</td></tr>
+    <tr><td>Plan de lancement en trois temps (actions, objectif, KPI)</td><td>Partie C · chapitre 5.5</td><td class="ok">✔</td></tr>
+    <tr><td>Question finale : pourquoi télécharger, pourquoi revenir, quelle valeur</td><td>Page « Question finale » · conclusion</td><td class="ok">✔</td></tr>
+  </table>
+</section>
+
+</body>
+</html>

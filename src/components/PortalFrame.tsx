@@ -28,7 +28,9 @@ export function PortalFrame({
   }, [role, themeName])
 
   return (
-    <div className={`portal theme-${themeName}${chrome ? ' has-demo-chrome' : ''}`}>
+    <div
+      className={`portal theme-${themeName}${role === 'barber' ? ' role-barber' : ''}${chrome ? ' has-demo-chrome' : ''}`}
+    >
       {chrome}
       <div className="portal-stage">{children}</div>
       <p className="app-signature">

@@ -18,34 +18,34 @@ export function DemoChrome({ active }: { active: UserRole }) {
 
   return (
     <div className="demo-bar">
-      <div className="demo-bar-top">
+      <div className="demo-bar-row">
         <p className="demo-bar-kicker">Mode démonstration</p>
-        <p className="demo-bar-note">
-          File de démonstration. Les trois rôles partagent ces données dans ce
-          navigateur. Rien n’est envoyé aux comptes réels, à la file publique
-          ni à Google Sheet.
-        </p>
-      </div>
-      <div className="demo-switch" role="group" aria-label="Changer de rôle">
-        {ROLES.map((role) => (
-          <button
-            key={role}
-            type="button"
-            aria-current={role === active ? 'page' : undefined}
-            onClick={() => navigate(DEMO_ROLE_PATH[role])}
-          >
-            {DEMO_ROLE_LABEL[role]}
+        <div className="demo-switch" role="group" aria-label="Changer de rôle">
+          {ROLES.map((role) => (
+            <button
+              key={role}
+              type="button"
+              aria-current={role === active ? 'page' : undefined}
+              onClick={() => navigate(DEMO_ROLE_PATH[role])}
+            >
+              {DEMO_ROLE_LABEL[role]}
+            </button>
+          ))}
+        </div>
+        <div className="demo-bar-actions">
+          <button type="button" onClick={() => navigate(DEMO_HUB)}>
+            Retour à la démo
           </button>
-        ))}
+          <button type="button" onClick={reset}>
+            Réinitialiser la démo
+          </button>
+        </div>
       </div>
-      <div className="demo-bar-actions">
-        <button type="button" onClick={() => navigate(DEMO_HUB)}>
-          Retour à la démo
-        </button>
-        <button type="button" onClick={reset}>
-          Réinitialiser la démo
-        </button>
-      </div>
+      <p className="demo-bar-note">
+        File de démonstration. Les trois rôles partagent ces données dans ce
+        navigateur. Rien n’est envoyé aux comptes réels, à la file publique ni
+        à Google Sheet.
+      </p>
     </div>
   )
 }

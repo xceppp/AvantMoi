@@ -46,8 +46,7 @@ export function RolePortal({
   }
 
   return (
-    <PortalFrame role={role}>
-      {chrome}
+    <PortalFrame role={role} chrome={chrome}>
       <Suspense fallback={<div className="portal-loading">Chargement…</div>}>
         {screen}
       </Suspense>

@@ -10,9 +10,11 @@ const THEME_COLOR: Record<UserRole, string> = {
 export function PortalFrame({
   role,
   children,
+  chrome = null,
 }: {
   role: UserRole
   children: ReactNode
+  chrome?: ReactNode
 }) {
   const themeName = role === 'client' ? 'barber' : role
 
@@ -26,7 +28,8 @@ export function PortalFrame({
   }, [role, themeName])
 
   return (
-    <div className={`portal theme-${themeName}`}>
+    <div className={`portal theme-${themeName}${chrome ? ' has-demo-chrome' : ''}`}>
+      {chrome}
       <div className="portal-stage">{children}</div>
       <p className="app-signature">
         Made by <strong>ROYAL AMINE</strong>

@@ -25,8 +25,7 @@ export function DemoRole({ role }: { role: UserRole }) {
 
   if (!session || session.role !== role) {
     return (
-      <PortalFrame role={role}>
-        {chrome}
+      <PortalFrame role={role} chrome={chrome}>
         <div className="portal-loading">Ouverture de l’espace…</div>
       </PortalFrame>
     )

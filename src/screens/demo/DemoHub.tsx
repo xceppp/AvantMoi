@@ -53,7 +53,7 @@ export function DemoHub() {
             publique, ni Google Sheet.
           </p>
 
-          <nav className="home-menu" aria-label="Espaces de démonstration">
+          <nav className="home-menu demo-role-nav" aria-label="Espaces de démonstration">
             <button
               type="button"
               className="home-menu-btn"
@@ -89,6 +89,7 @@ export function DemoHub() {
             </button>
           </nav>
 
+          <div className="demo-hub-panels">
           <section className="demo-panel">
             <h2>Parcours suggéré</h2>
             <ol className="demo-steps">
@@ -111,6 +112,7 @@ export function DemoHub() {
               ))}
             </ul>
           </section>
+          </div>
 
           <p className="demo-queue-note">
             File de démonstration. Les trois rôles lisent et modifient les

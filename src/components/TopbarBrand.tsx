@@ -7,10 +7,18 @@ const HOME: Record<string, string> = {
   barber: '/barber1',
 }
 
+const DEMO_HOME: Record<string, string> = {
+  client: '/demo/client',
+  admin: '/demo/admin',
+  barber: '/demo/barber',
+}
+
 /** Logo AvantMoi → accueil de l’espace courant. */
 export function TopbarBrand({ title }: { title?: string }) {
-  const { session, leaveShop, closeAccountProfile } = useApp()
-  const to = session ? (HOME[session.role] ?? '/client') : '/client'
+  const { session, demoMode, leaveShop, closeAccountProfile } = useApp()
+  const homes = demoMode ? DEMO_HOME : HOME
+  const fallback = demoMode ? '/demo' : '/client'
+  const to = session ? (homes[session.role] ?? fallback) : fallback
 
   function goMain() {
     closeAccountProfile()

@@ -10,6 +10,7 @@ import {
 import { formatPhoneDisplay } from '../../logic/phone'
 import { describePreference, waitingTickets } from '../../logic/queue'
 import { liveRemainingMinutes } from '../../logic/time'
+import { DemoQueueNote } from '../demo/DemoChrome'
 import { useApp } from '../../store/AppStore'
 import type { Service, TicketPreference } from '../../types'
 
@@ -49,6 +50,7 @@ export function AdminApp() {
     markFeedbackRead,
     toggleRuleInfo,
     clearQueue,
+    demoMode,
   } = useApp()
 
   const [tab, setTab] = useState<AdminTab>('queue')
@@ -278,13 +280,14 @@ export function AdminApp() {
         {tab === 'queue' && (
           <section className="admin-section">
             <div className="admin-section-head">
-              <h2>File d’attente</h2>
+              <h2>{demoMode ? 'File de démonstration' : 'File d’attente'}</h2>
               <span className="tiny muted">
                 {queue.length === 0
                   ? 'Vide'
                   : `${queue.length} ticket${queue.length > 1 ? 's' : ''}`}
               </span>
             </div>
+            <DemoQueueNote />
 
             {queue.length === 0 ? (
               <div className="admin-empty">

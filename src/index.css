@@ -1142,12 +1142,14 @@ button {
   }
 
   .admin-tabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     border-radius: 16px;
   }
 
   .admin-tab {
-    font-size: 0.62rem;
-    padding: 0.48rem 0.1rem;
+    font-size: 0.78rem;
+    padding: 0.5rem 0.4rem;
+    min-width: 0;
   }
 
   .feedback-kinds {
@@ -2713,4 +2715,123 @@ h3 {
     animation: none;
     opacity: 1;
   }
+}
+
+.demo-hub {
+  gap: 16px;
+}
+
+.demo-panel {
+  display: grid;
+  gap: 8px;
+  padding: 14px 14px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.demo-panel h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: var(--heading-weight);
+  letter-spacing: var(--heading-track);
+  font-size: 1.35rem;
+}
+
+.demo-steps {
+  margin: 0;
+  padding-left: 1.15rem;
+  display: grid;
+  gap: 8px;
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+
+.demo-atlas-card {
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+  border-radius: var(--radius);
+  border: 1px solid color-mix(in srgb, var(--brand) 35%, var(--line));
+  background: var(--selected-bg);
+}
+
+.demo-atlas-card h2,
+.demo-atlas-card .lead {
+  margin: 0;
+}
+
+.demo-queue-note {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--wait-soft);
+  color: var(--wait);
+  font-size: 0.78rem;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.demo-bar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  background: var(--topbar);
+  color: var(--rail-ink);
+  border-bottom: 4px solid transparent;
+  border-image: var(--accent-bar) 1;
+}
+
+.demo-bar-kicker {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: var(--heading-weight);
+  letter-spacing: 0.08em;
+  font-size: 1.25rem;
+  line-height: 1;
+  color: var(--topbar-title);
+}
+
+.demo-bar-note {
+  margin: 4px 0 0;
+  color: var(--rail-muted);
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+.demo-switch,
+.demo-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.demo-switch button,
+.demo-bar-actions button {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--control-radius);
+  padding: 0.42rem 0.75rem;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--rail-ink);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.demo-switch button[aria-current='page'] {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: white;
+}
+
+.demo-bar-actions button:hover,
+.demo-switch button:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.demo-switch button[aria-current='page']:hover {
+  background: var(--brand-deep);
 }

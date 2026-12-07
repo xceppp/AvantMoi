@@ -7,6 +7,7 @@ import {
 } from '../../logic/queue'
 import { findTicket, resolveFloor } from '../../logic/shops'
 import { useApp } from '../../store/AppStore'
+import { DemoQueueNote } from '../demo/DemoChrome'
 import { ClientSteps } from './ClientSteps'
 import { ShopBar } from './ShopBar'
 
@@ -91,6 +92,7 @@ export function ClientTicket() {
     <>
       <ShopBar />
       <ClientSteps current={3} />
+      <DemoQueueNote />
       <p className="eyebrow">{service}</p>
       <h1>{title}</h1>
       <p className="lead">{instruction}</p>

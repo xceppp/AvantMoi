@@ -3,6 +3,13 @@ import type { AppState, UserAccount, UserRole } from '../types'
 
 export const SHEETS_CONFIG_KEY = 'avantmoi-sheets-config'
 
+/** La démo coupe toute écriture Sheet. Le salon réel laisse le flag à true. */
+let sheetsSyncEnabled = true
+
+export function setSheetsSyncEnabled(enabled: boolean) {
+  sheetsSyncEnabled = enabled
+}
+
 /** URL Web App Google Sheet (AvantMoi) */
 export const DEFAULT_SHEETS_URL =
   'https://script.google.com/macros/s/AKfycbyskU-hZGXwEm_ZujFbZEPQo23rpOpZk5P-O8zkx4HwQHHem7Uvca3frGbp1L4CLYTN/exec'
@@ -179,6 +186,12 @@ export async function syncStateToSheets(
   state: AppState,
   event?: SheetActivityEvent,
 ): Promise<{ ok: boolean; error?: string }> {
+  if (!sheetsSyncEnabled) {
+    return {
+      ok: false,
+      error: 'La démonstration n’écrit pas dans Google Sheet.',
+    }
+  }
   const config = loadSheetsConfig()
   if (!config.webAppUrl) {
     return { ok: false, error: 'URL Google Sheet non configurée' }
@@ -236,5 +249,6 @@ export async function syncStateToSheets(
 
 /** Fire-and-forget après une action métier. */
 export function queueSheetsSync(state: AppState, event: SheetActivityEvent) {
+  if (!sheetsSyncEnabled) return
   void syncStateToSheets(state, event)
 }

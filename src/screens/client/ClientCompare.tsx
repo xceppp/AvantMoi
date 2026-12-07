@@ -3,6 +3,7 @@ import { estimateWait, formatUpdatedAt, formatWait } from '../../logic/queue'
 import { findOpenTicket } from '../../logic/shops'
 import { useApp } from '../../store/AppStore'
 import type { TicketPreference } from '../../types'
+import { DemoQueueNote } from '../demo/DemoChrome'
 import { ClientSteps } from './ClientSteps'
 import { ShopBar } from './ShopBar'
 import { useShopFloor } from './useShopFloor'
@@ -48,6 +49,7 @@ export function ClientCompare() {
       <ClientSteps current={2} />
       <BackArrow onClick={() => setClientStep('home')} label="Changer de coupe" />
 
+      <DemoQueueNote />
       <p className="eyebrow">{service.name}</p>
       <h1>Combien de temps attendre ?</h1>
       <p className="lead">

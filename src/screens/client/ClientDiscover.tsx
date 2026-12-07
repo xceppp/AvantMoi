@@ -9,6 +9,7 @@ import {
   shopTone,
 } from '../../logic/shops'
 import { mergeDirectoryWithFloors } from '../../logic/shopProfile'
+import { LIVE_SHOP_ID } from '../../data/shops'
 import { fetchNearbyBarbers, geocodePlace } from '../../services/osmPlaces'
 import { useApp } from '../../store/AppStore'
 import type { AppState, DirectoryShop } from '../../types'
@@ -55,6 +56,7 @@ export function ClientDiscover() {
     focusMyTicket,
     setShopBrowse,
     openClientProfile,
+    demoMode,
   } = useApp()
   const [section, setSection] = useState<MenuSection>('home')
   const [availMode, setAvailMode] = useState<AvailMode | null>(null)
@@ -169,6 +171,10 @@ export function ClientDiscover() {
   }
 
   useEffect(() => {
+    if (demoMode) {
+      setPhase('ready')
+      return
+    }
     if (!here) {
       locate()
       return
@@ -253,7 +259,9 @@ export function ClientDiscover() {
     : 'neutral'
 
   const statusLine =
-    phase === 'locating'
+    demoMode && !here
+      ? 'File de démonstration. Atlas est déjà dans la liste, sans GPS. La carte se lance si vous vous localisez ou si vous cherchez un lieu.'
+      : phase === 'locating'
       ? 'Lecture de votre position réelle…'
       : phase === 'loading'
         ? 'Recherche des barbershops autour de ce point…'
@@ -290,6 +298,24 @@ export function ClientDiscover() {
             <span>Place en cours · {openShop.name}</span>
             <strong>Voir ma place</strong>
           </button>
+        )}
+
+        {demoMode && !open && (
+          <div className="demo-atlas-card">
+            <p className="eyebrow">File de démonstration</p>
+            <h2>Barbershop Atlas</h2>
+            <p className="lead">
+              Meknès, sans demander la position. La carte et la localisation
+              restent dans Disponibilité.
+            </p>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => enterShop(LIVE_SHOP_ID)}
+            >
+              Ouvrir Barbershop Atlas
+            </button>
+          </div>
         )}
 
         <nav className="home-menu" aria-label="Menu principal">

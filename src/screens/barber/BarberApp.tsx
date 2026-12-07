@@ -7,6 +7,7 @@ import {
   nextEligibleTicket,
 } from '../../logic/queue'
 import { liveRemainingMinutes } from '../../logic/time'
+import { DemoQueueNote } from '../demo/DemoChrome'
 import { useApp } from '../../store/AppStore'
 
 export function BarberApp() {
@@ -19,6 +20,7 @@ export function BarberApp() {
     markAbsentOrSkip,
     setBarberWorkStatus,
     notifyNextClient,
+    demoMode,
   } = useApp()
   const [notifyMsg, setNotifyMsg] = useState<string | null>(null)
   const [now, setNow] = useState(Date.now())
@@ -195,7 +197,8 @@ export function BarberApp() {
       </section>
 
       <section className="stack area-queue">
-        <h2>Ma file éligible</h2>
+        <h2>{demoMode ? 'File de démonstration' : 'Ma file éligible'}</h2>
+        <DemoQueueNote />
         {myQueue.length === 0 && (
           <div className="panel tiny muted">File vide pour vous.</div>
         )}

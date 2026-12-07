@@ -1,17 +1,20 @@
 import { useCallback, useState } from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import {
   shouldShowSplash,
   SplashScreen,
 } from './components/SplashScreen'
+import { DemoHub } from './screens/demo/DemoHub'
+import { DemoRole } from './screens/demo/DemoRole'
 import { RolePortal } from './screens/RolePortal'
+import { AppProvider } from './store/AppStore'
 
-export default function App() {
+function LiveRoutes() {
   const [splash, setSplash] = useState(shouldShowSplash)
   const dismissSplash = useCallback(() => setSplash(false), [])
 
   return (
-    <BrowserRouter>
+    <AppProvider mode="live">
       <div className="app-root">
         {splash ? <SplashScreen onDone={dismissSplash} /> : null}
         <Routes>
@@ -31,6 +34,33 @@ export default function App() {
           <Route path="*" element={<Navigate to="/client" replace />} />
         </Routes>
       </div>
+    </AppProvider>
+  )
+}
+
+function DemoRoot() {
+  return (
+    <AppProvider mode="demo">
+      <div className="app-root">
+        <Outlet />
+      </div>
+    </AppProvider>
+  )
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/demo" element={<DemoRoot />}>
+          <Route index element={<DemoHub />} />
+          <Route path="client/*" element={<DemoRole role="client" />} />
+          <Route path="barber/*" element={<DemoRole role="barber" />} />
+          <Route path="admin/*" element={<DemoRole role="admin" />} />
+          <Route path="*" element={<Navigate to="/demo" replace />} />
+        </Route>
+        <Route path="/*" element={<LiveRoutes />} />
+      </Routes>
     </BrowserRouter>
   )
 }

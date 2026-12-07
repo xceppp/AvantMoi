@@ -8,6 +8,11 @@ import {
   type ReactNode,
 } from 'react'
 import { createGuestPlaces } from '../data/shops'
+import {
+  DEMO_ACCOUNT_IDS,
+  DEMO_STORAGE_KEY,
+  createDemoState,
+} from '../data/demo'
 import { createInitialState, migrateServices, STORAGE_KEY } from '../data/seed'
 import { canonicalPhone, isValidAccountPhone } from '../logic/phone'
 import {
@@ -20,6 +25,7 @@ import {
   pingSheets,
   queueSheetsSync,
   saveSheetsConfig,
+  setSheetsSyncEnabled,
   syncStateToSheets,
   type SheetActivityEvent,
 } from '../services/googleSheets'
@@ -132,6 +138,9 @@ interface AppStoreValue {
     url: string,
   ) => Promise<{ ok: true } | { ok: false; error: string }>
   syncNow: () => Promise<{ ok: true } | { ok: false; error: string }>
+  demoMode: boolean
+  switchDemoRole: (role: UserRole) => void
+  resetDemo: () => void
 }
 
 const AppStore = createContext<AppStoreValue | null>(null)
@@ -168,13 +177,15 @@ function dedupeAccountsByPhone(accounts: UserAccount[]): UserAccount[] {
   return Array.from(byPhone.values())
 }
 
-function loadState(): AppState {
+function loadState(mode: 'live' | 'demo' = 'live'): AppState {
+  const storageKey = mode === 'demo' ? DEMO_STORAGE_KEY : STORAGE_KEY
+  const create = mode === 'demo' ? createDemoState : createInitialState
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return createInitialState()
+    const raw = localStorage.getItem(storageKey)
+    if (!raw) return create()
     const parsed = JSON.parse(raw) as AppState
     if (!parsed?.salon || !Array.isArray(parsed.accounts)) {
-      return createInitialState()
+      return create()
     }
     const accounts = dedupeAccountsByPhone(
       (parsed.accounts ?? []).map((a) => ({
@@ -185,6 +196,14 @@ function loadState(): AppState {
       })),
     )
     const keptIds = new Set(accounts.map((a) => a.id))
+    if (
+      mode === 'demo' &&
+      (!keptIds.has(DEMO_ACCOUNT_IDS.client) ||
+        !keptIds.has(DEMO_ACCOUNT_IDS.admin) ||
+        !keptIds.has(DEMO_ACCOUNT_IDS.barber))
+    ) {
+      return create()
+    }
     const tickets = (parsed.tickets ?? []).map((t) => ({
       ...t,
       shopId: t.shopId || parsed.salon.id,
@@ -272,8 +291,33 @@ function loadState(): AppState {
       })),
     }
   } catch {
-    return createInitialState()
+    return create()
   }
+}
+
+function stepWhenEnteringClient(state: AppState, accountId: string) {
+  const open = findOpenTicket(state, accountId)
+  if (open) return 'ticket' as const
+  const mine = state.myTicketId
+    ? state.tickets.find(
+        (t) => t.id === state.myTicketId && t.clientAccountId === accountId,
+      )
+    : null
+  if (
+    mine &&
+    (mine.status === 'completed' ||
+      mine.status === 'cancelled' ||
+      mine.status === 'absent')
+  ) {
+    if (state.clientStep === 'history' || state.clientStep === 'profile') {
+      return state.clientStep
+    }
+    return 'done' as const
+  }
+  if (state.clientStep === 'ticket' || state.clientStep === 'done') {
+    return 'discover' as const
+  }
+  return state.clientStep
 }
 
 function maybeAlertForClient(state: AppState): AppState {
@@ -299,12 +343,27 @@ function maybeAlertForClient(state: AppState): AppState {
   return state
 }
 
-export function AppProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<AppState>(() => loadState())
+export function AppProvider({
+  children,
+  mode = 'live',
+}: {
+  children: ReactNode
+  mode?: 'live' | 'demo'
+}) {
+  const [state, setState] = useState<AppState>(() => loadState(mode))
+  setSheetsSyncEnabled(mode !== 'demo')
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
-  }, [state])
+    setSheetsSyncEnabled(mode !== 'demo')
+    return () => {
+      if (mode === 'demo') setSheetsSyncEnabled(true)
+    }
+  }, [mode])
+
+  useEffect(() => {
+    const key = mode === 'demo' ? DEMO_STORAGE_KEY : STORAGE_KEY
+    localStorage.setItem(key, JSON.stringify(state))
+  }, [mode, state])
 
   const session = useMemo(
     () =>
@@ -1537,7 +1596,49 @@ export function AppProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
+  const switchDemoRole = useCallback(
+    (role: UserRole) => {
+      if (mode !== 'demo') return
+      setState((s) => {
+        const accountId = DEMO_ACCOUNT_IDS[role]
+        const account = s.accounts.find((a) => a.id === accountId && a.active)
+        if (!account || s.sessionAccountId === accountId) return s
+        const open =
+          role === 'client' ? findOpenTicket(s, accountId) : null
+        return {
+          ...s,
+          sessionAccountId: accountId,
+          showAccountProfile: false,
+          alert: null,
+          clientStep:
+            role === 'client' ? stepWhenEnteringClient(s, accountId) : s.clientStep,
+          myTicketId: open?.id ?? s.myTicketId,
+          selectedShopId: open?.shopId ?? s.selectedShopId,
+        }
+      })
+    },
+    [mode],
+  )
+
+  const resetDemo = useCallback(() => {
+    if (mode !== 'demo') return
+    setState((current) => {
+      const fresh = createDemoState()
+      const role = current.accounts.find(
+        (a) => a.id === current.sessionAccountId,
+      )?.role
+      if (!role) return fresh
+      return { ...fresh, sessionAccountId: DEMO_ACCOUNT_IDS[role] }
+    })
+  }, [mode])
+
   const configureSheetsUrl = useCallback(async (url: string) => {
+    if (mode === 'demo') {
+      return {
+        ok: false as const,
+        error: 'La démonstration n’écrit pas dans Google Sheet.',
+      }
+    }
     const trimmed = url.trim()
     if (!trimmed) {
       return { ok: false as const, error: 'Collez l’URL du Web App Google.' }
@@ -1565,9 +1666,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
         error: err instanceof Error ? err.message : String(err),
       }
     }
-  }, [])
+  }, [mode])
 
   const syncNow = useCallback(async () => {
+    if (mode === 'demo') {
+      return {
+        ok: false as const,
+        error: 'La démonstration n’écrit pas dans Google Sheet.',
+      }
+    }
     const result = await syncStateToSheets(state, {
       event: 'manual_sync',
       summary: 'Synchronisation manuelle admin',
@@ -1576,7 +1683,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return result.ok
       ? { ok: true as const }
       : { ok: false as const, error: result.error || 'Échec sync' }
-  }, [state, session])
+  }, [mode, state, session])
 
   const value = useMemo(
     () => ({
@@ -1622,6 +1729,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       clearAccountNotification,
       configureSheetsUrl,
       syncNow,
+      demoMode: mode === 'demo',
+      switchDemoRole,
+      resetDemo,
     }),
     [
       state,
@@ -1666,6 +1776,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       clearAccountNotification,
       configureSheetsUrl,
       syncNow,
+      mode,
+      switchDemoRole,
+      resetDemo,
     ],
   )
 

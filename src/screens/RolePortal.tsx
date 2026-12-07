@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { Navigate } from 'react-router-dom'
 import { PortalFrame } from '../components/PortalFrame'
 import { useApp } from '../store/AppStore'
@@ -24,15 +24,19 @@ const PORTAL_HOME: Record<UserRole, string> = {
 export function RolePortal({
   role,
   portalLabel,
+  homes = PORTAL_HOME,
+  chrome = null,
 }: {
   role: UserRole
   portalLabel: string
+  homes?: Record<UserRole, string>
+  chrome?: ReactNode
 }) {
   const { session } = useApp()
 
   let screen = <RoleLogin expectedRole={role} portalLabel={portalLabel} />
   if (session && session.role !== role) {
-    screen = <Navigate to={PORTAL_HOME[session.role]} replace />
+    screen = <Navigate to={homes[session.role]} replace />
   } else if (session && role === 'client') {
     screen = <ClientApp />
   } else if (session && role === 'admin') {
@@ -43,6 +47,7 @@ export function RolePortal({
 
   return (
     <PortalFrame role={role}>
+      {chrome}
       <Suspense fallback={<div className="portal-loading">Chargement…</div>}>
         {screen}
       </Suspense>

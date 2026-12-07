@@ -1,6 +1,7 @@
 import { listFloors } from '../../logic/shops'
 import { useApp } from '../../store/AppStore'
 import type { BarberProfile } from '../../types'
+import { DemoQueueNote } from '../demo/DemoChrome'
 import { ClientSteps } from './ClientSteps'
 import { ShopBar } from './ShopBar'
 import { useShopFloor } from './useShopFloor'
@@ -53,6 +54,7 @@ export function ClientHome() {
     <>
       <ShopBar />
       <ClientSteps current={1} />
+      <DemoQueueNote />
       <h1>Quelle coupe ?</h1>
       <p className="lead">
         Choisissez votre coupe. Ensuite vous voyez l’attente, chez votre

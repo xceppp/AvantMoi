@@ -4,8 +4,9 @@ import {
   shouldShowSplash,
   SplashScreen,
 } from './components/SplashScreen'
-import { DemoHub } from './screens/demo/DemoHub'
+import { DemoMenu } from './screens/demo/DemoMenu'
 import { DemoRole } from './screens/demo/DemoRole'
+import { DemoSlides } from './screens/demo/DemoSlides'
 import { RolePortal } from './screens/RolePortal'
 import { AppProvider } from './store/AppStore'
 
@@ -53,7 +54,8 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/demo" element={<DemoRoot />}>
-          <Route index element={<DemoHub />} />
+          <Route index element={<DemoSlides />} />
+          <Route path="menu" element={<DemoMenu />} />
           <Route path="client/*" element={<DemoRole role="client" />} />
           <Route path="barber/*" element={<DemoRole role="barber" />} />
           <Route path="admin/*" element={<DemoRole role="admin" />} />

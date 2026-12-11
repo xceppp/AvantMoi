@@ -32,6 +32,8 @@ export interface ApiResponse {
 }
 
 const MAX_ATTEMPTS = 8
+/** Relectures de la Sheet en attendant l’écriture d’une autre instance déjà vue par le client. */
+const CATCH_UP_READS = 3
 
 export function testAccessFromEnv() {
   return process.env.AVANTMOI_TEST_ACCESS !== 'off'
@@ -46,11 +48,25 @@ export interface ApiHooks {
   defer?: (task: Promise<unknown>) => void
 }
 
-function errorResponse(error: PlatformError): ApiResponse {
+function errorResponse(error: PlatformError, at: number): ApiResponse {
   return {
     status: error.status,
-    body: { ok: false, code: error.code, message: error.message },
+    body: { ok: false, code: error.code, message: error.message, at },
   }
+}
+
+/**
+ * Le client a déjà vu un état plus récent (écrit par une autre instance, encore en
+ * route vers la Sheet) : relire la Sheet jusqu’à le rattraper.
+ */
+async function catchUp(store: StateStore, loaded: Loaded, minAt: number): Promise<Loaded> {
+  let current = loaded
+  for (let read = 0; read < CATCH_UP_READS; read += 1) {
+    if ((current.state?.updatedAt ?? 0) >= minAt) return current
+    if (read > 0 || current.fresh) await new Promise((r) => setTimeout(r, 400))
+    current = await store.load(true)
+  }
+  return current
 }
 
 export async function handleApi(
@@ -70,11 +86,12 @@ export async function handleApi(
       },
     }
   }
-  const req = (payload ?? {}) as { op?: unknown; args?: unknown }
+  const req = (payload ?? {}) as { op?: unknown; args?: unknown; minAt?: unknown }
   if (typeof req.op !== 'string') {
     return { status: 400, body: { ok: false, code: 'invalid', message: 'Requête invalide.' } }
   }
   const op = req.op
+  const minAt = typeof req.minAt === 'number' && Number.isFinite(req.minAt) ? req.minAt : 0
   const args =
     req.args && typeof req.args === 'object' ? (req.args as Record<string, unknown>) : {}
 
@@ -84,7 +101,8 @@ export async function handleApi(
 
   const readOnly = READ_ONLY_OPS.has(op) || op === 'test.access'
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
-    const loaded = await store.load(store.commit ? attempt > 1 : !readOnly || attempt > 0)
+    let loaded = await store.load(store.commit ? attempt > 1 : !readOnly || attempt > 0)
+    if (minAt && attempt === 0) loaded = await catchUp(store, loaded, minAt)
     const state = loaded.state ?? createLiveSeed()
     const now = Date.now()
     // Première fois : tout recopier dans les onglets lisibles, pas seulement la différence.
@@ -99,6 +117,9 @@ export async function handleApi(
           op === 'test.access'
             ? { data: testAccessView(target), changed: false }
             : runOp(target, { op, args, auth }, { now, enforceHours: true })
+        if (result.changed || swept || fill) {
+          target.updatedAt = Math.max(now, (target.updatedAt ?? 0) + 1)
+        }
         return { ...result, swept }
       })
 
@@ -112,7 +133,7 @@ export async function handleApi(
         attempt = 1
         continue
       }
-      return errorResponse(error)
+      return errorResponse(error, state.updatedAt ?? 0)
     }
 
     const mustSave = result.changed || result.swept || fill || loaded.state === null
@@ -144,7 +165,7 @@ export async function handleApi(
         }
       }
     }
-    return { status: 200, body: { ok: true, data: result.data } }
+    return { status: 200, body: { ok: true, data: result.data, at: state.updatedAt ?? 0 } }
   }
   return {
     status: 503,

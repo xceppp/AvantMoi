@@ -27,6 +27,8 @@ export class HttpTransport implements Transport {
   kind = 'http' as const
   private url: string
   private listeners = new Set<() => void>()
+  /** Écriture la plus récente déjà vue : le serveur ne répond pas avec plus ancien. */
+  private seenAt = 0
 
   constructor(url = '/api/platform') {
     this.url = url
@@ -35,6 +37,7 @@ export class HttpTransport implements Transport {
   async call<T>(op: string, args: Record<string, unknown> = {}, auth: Auth = {}) {
     const controller = new AbortController()
     const timer = window.setTimeout(() => controller.abort(), 25_000)
+    const minAt = this.seenAt
     let res: Response
     try {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' }
@@ -43,7 +46,7 @@ export class HttpTransport implements Transport {
       res = await fetch(this.url, {
         method: 'POST',
         headers,
-        body: JSON.stringify({ op, args }),
+        body: JSON.stringify({ op, args, minAt }),
         signal: controller.signal,
         cache: 'no-store',
       })
@@ -52,11 +55,15 @@ export class HttpTransport implements Transport {
     } finally {
       window.clearTimeout(timer)
     }
-    let body: { ok?: boolean; data?: T; code?: string; message?: string }
+    let body: { ok?: boolean; data?: T; code?: string; message?: string; at?: number }
     try {
       body = await res.json()
     } catch {
       throw new PlatformClientError('server', OFFLINE_MESSAGE, true)
+    }
+    if (typeof body.at === 'number') {
+      // Plus ancien que demandé : le serveur n’a pas pu rattraper (Sheet remise à zéro…), on s’aligne.
+      this.seenAt = body.at < minAt ? body.at : Math.max(this.seenAt, body.at)
     }
     if (!body.ok) {
       throw new PlatformClientError(

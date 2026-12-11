@@ -132,6 +132,8 @@ export interface PlatformState {
   idem: Record<string, IdemEntry>
   /** Les onglets lisibles de la Google Sheet ont reçu une copie complète. */
   sheetFilled?: boolean
+  /** Horodatage de la dernière écriture, toujours croissant (lire ses propres écritures). */
+  updatedAt?: number
 }
 
 /* ---------- Vues envoyées aux écrans ---------- */

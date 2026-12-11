@@ -1,19 +1,54 @@
 import { useNavigate } from 'react-router-dom'
+import { useStoredValue } from '../../platform/client/PlatformProvider'
+import { ATLAS_ID, LINA_ID } from '../../platform/seed'
+import { audienceBase } from '../client/audience'
 import { useApp } from '../../store/AppStore'
-import type { UserRole } from '../../types'
-import { DEMO_HUB, DEMO_ROLE_LABEL, DEMO_ROLE_PATH } from './demoPaths'
+import {
+  DEMO_HUB,
+  DEMO_ROLE_LABEL,
+  DEMO_ROLE_PATH,
+  DEMO_SALONS,
+  demoKioskPath,
+  type DemoRoleId,
+} from './demoPaths'
 
-const ROLES: UserRole[] = ['client', 'admin', 'barber']
+const ROLES: DemoRoleId[] = ['client', 'admin', 'barber', 'kiosk']
 
-export function DemoChrome({ active }: { active: UserRole }) {
+export function useDemoSalon() {
+  const [salonId, setSalonId] = useStoredValue<string>('salon')
+  return [salonId ?? ATLAS_ID, setSalonId] as const
+}
+
+/** Efface toute la démonstration de ce navigateur, puis recharge. */
+export function resetWholeDemo() {
+  const keys: string[] = []
+  for (let i = 0; i < localStorage.length; i += 1) {
+    const key = localStorage.key(i)
+    if (key?.startsWith('avantmoi-demo-')) keys.push(key)
+  }
+  keys.forEach((key) => localStorage.removeItem(key))
+  window.location.reload()
+}
+
+export function DemoChrome({ active }: { active: DemoRoleId }) {
   const navigate = useNavigate()
-  const { resetDemo } = useApp()
+  const [salonId, setSalonId] = useDemoSalon()
 
   function reset() {
     const ok = window.confirm(
-      'Réinitialiser la démo ? La file d’Atlas revient au départ.',
+      'Réinitialiser la démo ? Les files d’Atlas et du Salon Lina reviennent au départ.',
     )
-    if (ok) resetDemo()
+    if (ok) resetWholeDemo()
+  }
+
+  function go(role: DemoRoleId) {
+    navigate(role === 'kiosk' ? demoKioskPath(salonId) : DEMO_ROLE_PATH[role])
+  }
+
+  function pickSalon(id: string) {
+    setSalonId(id)
+    if (active === 'kiosk') navigate(demoKioskPath(id))
+    if (active === 'client') navigate(audienceBase(id === LINA_ID ? 'women' : 'men', true))
   }
 
   return (
@@ -36,9 +71,25 @@ export function DemoChrome({ active }: { active: UserRole }) {
               key={role}
               type="button"
               aria-current={role === active ? 'page' : undefined}
-              onClick={() => navigate(DEMO_ROLE_PATH[role])}
+              onClick={() => go(role)}
             >
               {DEMO_ROLE_LABEL[role]}
+            </button>
+          ))}
+        </div>
+        <div className="demo-switch demo-salons" role="group" aria-label="Salon">
+          {DEMO_SALONS.map((salon) => (
+            <button
+              key={salon.id}
+              type="button"
+              aria-current={salon.id === salonId ? 'true' : undefined}
+              onClick={() => pickSalon(salon.id)}
+            >
+              {active === 'client'
+                ? salon.id === LINA_ID
+                  ? 'Femmes · Salon Lina'
+                  : 'Hommes · Atlas'
+                : salon.label}
             </button>
           ))}
         </div>
@@ -52,8 +103,8 @@ export function DemoQueueNote() {
   if (!demoMode) return null
   return (
     <p className="demo-queue-note">
-      File de démonstration — la même pour le client, le coiffeur et le gérant,
-      dans ce navigateur seulement.
+      File de démonstration — la même pour le client, l’équipe, le gérant et la
+      borne, dans ce navigateur seulement.
     </p>
   )
 }

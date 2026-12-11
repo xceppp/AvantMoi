@@ -1,4 +1,3 @@
-import { barberRating } from '../logic/feedback'
 import type { AppState, UserAccount, UserRole } from '../types'
 
 export const SHEETS_CONFIG_KEY = 'avantmoi-sheets-config'
@@ -109,62 +108,12 @@ function mapClient(account: UserAccount) {
   }
 }
 
+/**
+ * Le téléphone n’envoie que ce qu’il possède encore : comptes clients, points
+ * et récompenses. Salons, équipes, tickets et avis partent du serveur.
+ */
 function mapStateRows(state: AppState) {
-  const clients = state.accounts.map(mapClient)
-  const barbers = state.barbers.map((b) => {
-    const rating = barberRating(state.feedbacks, b.id)
-    return {
-      id: b.id,
-      name: b.name,
-      phone: b.phone,
-      accountId: b.accountId,
-      workStatus: b.workStatus,
-      active: b.active ? 'oui' : 'non',
-      currentTicketId: b.currentTicketId ?? '',
-      ratingAverage: rating.average ?? '',
-      ratingCount: rating.count,
-      updatedAt: new Date().toISOString(),
-    }
-  })
-  const tickets = state.tickets.map((t) => ({
-    id: t.id,
-    label: t.label,
-    phone: t.phone ?? '',
-    shopId: t.shopId ?? '',
-    serviceId: t.serviceId,
-    preference: t.preference,
-    preferredBarberId: t.preferredBarberId ?? '',
-    assignedBarberId: t.assignedBarberId ?? '',
-    status: t.status,
-    source: t.source,
-    clientAccountId: t.clientAccountId ?? '',
-    pointsAwarded: t.pointsAwarded ?? '',
-    createdAt: new Date(t.createdAt).toISOString(),
-    completedAt: t.completedAt ? new Date(t.completedAt).toISOString() : '',
-    updatedAt: new Date().toISOString(),
-  }))
-  const services = state.services.map((s) => ({
-    id: s.id,
-    name: s.name,
-    durationMinutes: s.durationMinutes,
-    priceMad: s.priceMad,
-    active: s.active ? 'oui' : 'non',
-    updatedAt: new Date().toISOString(),
-  }))
-  const feedbacks = state.feedbacks.map((f) => ({
-    id: f.id,
-    ticketId: f.ticketId,
-    shopId: f.shopId,
-    barberId: f.barberId ?? '',
-    barberName: f.barberName ?? '',
-    accountId: f.accountId ?? '',
-    clientLabel: f.clientLabel,
-    kind: f.kind,
-    comment: f.comment,
-    readByAdmin: f.readByAdmin ? 'oui' : 'non',
-    createdAt: new Date(f.createdAt).toISOString(),
-    updatedAt: new Date().toISOString(),
-  }))
+  const clients = state.accounts.filter((a) => a.role === 'client').map(mapClient)
   const redemptions = state.redemptions.map((r) => ({
     id: r.id,
     accountId: r.accountId,
@@ -178,7 +127,7 @@ function mapStateRows(state: AppState) {
     usedAt: r.usedAt ? new Date(r.usedAt).toISOString() : '',
     updatedAt: new Date().toISOString(),
   }))
-  return { clients, barbers, tickets, services, feedbacks, redemptions }
+  return { clients, redemptions }
 }
 
 /** Sync complet + ligne d’activité (si event fourni). */
@@ -211,6 +160,7 @@ export async function syncStateToSheets(
   if (event) {
     body.log = {
       timestamp: new Date().toISOString(),
+      origin: 'application',
       event: event.event,
       actorRole: roleLabel(actor?.role),
       actorName: actor?.name ?? '',

@@ -1,106 +1,69 @@
 /**
- * AvantMoi → Google Sheet API
+ * AvantMoi → Google Sheet API (plateforme multi-salons)
  *
- * Setup:
- * 1. Create a Google Sheet
- * 2. Extensions → Apps Script → paste this file (replace all)
- * 3. Deploy → New deployment → Web app
- *    - Execute as: Me
- *    - Who has access: Anyone
- * 4. Copy the Web App URL into the app (VITE_GOOGLE_SHEETS_URL or saved config)
+ * Installation / mise à jour :
+ * 1. Ouvrir la Google Sheet → Extensions → Apps Script
+ * 2. Remplacer tout le code par ce fichier, enregistrer
+ * 3. Déployer → Gérer les déploiements → modifier (crayon) → Version : Nouvelle version → Déployer
+ *    (garder « Exécuter en tant que : Moi » et « Accès : Tout le monde »)
+ *    L’URL /exec reste la même, rien à changer dans l’app.
  *
- * Tabs (auto-created / columns migrated):
- *   Clients, Barbers, Tickets, Services, Feedbacks, Redemptions, ActivityLog
+ * Qui écrit quoi :
+ *   - le serveur AvantMoi (file partagée) : Salons, Prestations, Equipe, Passages, Avis,
+ *     File en direct, Journal
+ *   - le téléphone du client : Clients, Redemptions, Journal
+ *
+ * Espaces clients : /clientm (hommes : barbershops + mixtes) et /clientf (femmes :
+ * coiffure femme + mixtes). La colonne clientSpace des Salons et des Passages l’indique.
+ *
+ * « File en direct » reprend le classement de l’écran de la borne : Au fauteuil, puis
+ * 1, 2, 3… (clients présents dans l’ordre d’appel), puis En chemin (réservés en ligne
+ * pas encore arrivés). Seul le prénom + l’initiale (boardName) y figure. L’onglet est
+ * réécrit salon par salon à chaque mouvement de la file.
+ *
+ * Les anciens onglets (Barbers, Tickets, Services, Feedbacks, ActivityLog) ne sont plus
+ * alimentés ; ils peuvent être supprimés.
  */
 
 var SHEETS = {
+  Salons: [
+    'id', 'name', 'category', 'city', 'area', 'address', 'phone', 'hours',
+    'queueCapacity', 'ticketExpiryMinutes', 'sample', 'updatedAt', 'stamp',
+    'clientSpace', 'kioskLink',
+  ],
+  Prestations: [
+    'id', 'salonId', 'salonName', 'name', 'kind', 'priceMad', 'durationMinutes',
+    'mode', 'active', 'updatedAt', 'stamp',
+  ],
+  Equipe: [
+    'id', 'salonId', 'salonName', 'role', 'name', 'phone', 'services', 'status',
+    'active', 'updatedAt', 'stamp',
+  ],
+  Passages: [
+    'id', 'salonId', 'salonName', 'ref', 'clientName', 'phone', 'service',
+    'preference', 'preferredStaff', 'assignedStaff', 'source', 'status', 'present',
+    'createdAt', 'presentAt', 'calledAt', 'startedAt', 'endedAt', 'waitMinutes',
+    'updatedAt', 'stamp', 'clientSpace', 'boardName',
+  ],
+  'File en direct': [
+    'salonId', 'salonName', 'position', 'ref', 'boardName', 'service', 'status',
+    'staff', 'present', 'source', 'eta', 'updatedAt',
+  ],
+  Avis: [
+    'id', 'salonId', 'salonName', 'ticketRef', 'staffName', 'clientLabel', 'kind',
+    'comment', 'createdAt',
+  ],
   Clients: [
-    'id',
-    'phone',
-    'name',
-    'role',
-    'city',
-    'loyaltyPoints',
-    'pointsEarnedTotal',
-    'barberId',
-    'active',
-    'createdAt',
-    'updatedAt',
-  ],
-  Barbers: [
-    'id',
-    'name',
-    'phone',
-    'accountId',
-    'workStatus',
-    'active',
-    'currentTicketId',
-    'ratingAverage',
-    'ratingCount',
-    'updatedAt',
-  ],
-  Tickets: [
-    'id',
-    'label',
-    'phone',
-    'shopId',
-    'serviceId',
-    'preference',
-    'preferredBarberId',
-    'assignedBarberId',
-    'status',
-    'source',
-    'clientAccountId',
-    'pointsAwarded',
-    'createdAt',
-    'completedAt',
-    'updatedAt',
-  ],
-  Services: [
-    'id',
-    'name',
-    'durationMinutes',
-    'priceMad',
-    'active',
-    'updatedAt',
-  ],
-  Feedbacks: [
-    'id',
-    'ticketId',
-    'shopId',
-    'barberId',
-    'barberName',
-    'accountId',
-    'clientLabel',
-    'kind',
-    'comment',
-    'readByAdmin',
-    'createdAt',
-    'updatedAt',
+    'id', 'phone', 'name', 'role', 'city', 'loyaltyPoints', 'pointsEarnedTotal',
+    'barberId', 'active', 'createdAt', 'updatedAt',
   ],
   Redemptions: [
-    'id',
-    'accountId',
-    'rewardId',
-    'shopId',
-    'shopName',
-    'title',
-    'pointsSpent',
-    'status',
-    'createdAt',
-    'usedAt',
-    'updatedAt',
+    'id', 'accountId', 'rewardId', 'shopId', 'shopName', 'title', 'pointsSpent',
+    'status', 'createdAt', 'usedAt', 'updatedAt',
   ],
-  ActivityLog: [
-    'timestamp',
-    'event',
-    'actorRole',
-    'actorName',
-    'actorPhone',
-    'entityType',
-    'entityId',
-    'summary',
-    'payload',
+  Journal: [
+    'timestamp', 'origin', 'event', 'salon', 'actorRole', 'actorName', 'summary',
+    'details',
   ],
 }
 
@@ -109,13 +72,16 @@ function doGet() {
   return json_({
     ok: true,
     app: 'AvantMoi',
+    version: 'multi-salons · /clientm + /clientf · file en direct',
     message: 'Google Sheet connecté. Utilisez POST depuis l’app.',
     sheets: Object.keys(SHEETS),
   })
 }
 
 function doPost(e) {
+  var lock = LockService.getScriptLock()
   try {
+    lock.waitLock(20000)
     ensureSheets_()
     var body = {}
     if (e && e.postData && e.postData.contents) {
@@ -128,190 +94,162 @@ function doPost(e) {
       result = { ok: true, action: 'ping' }
     } else if (action === 'log') {
       result = appendLog_(body)
-    } else if (action === 'upsertClient') {
-      result = upsert_('Clients', body.row, 'id')
-    } else if (action === 'upsertBarber') {
-      result = upsert_('Barbers', body.row, 'id')
-    } else if (action === 'upsertTicket') {
-      result = upsert_('Tickets', body.row, 'id')
-    } else if (action === 'upsertService') {
-      result = upsert_('Services', body.row, 'id')
-    } else if (action === 'upsertFeedback') {
-      result = upsert_('Feedbacks', body.row, 'id')
-    } else if (action === 'upsertRedemption') {
-      result = upsert_('Redemptions', body.row, 'id')
+    } else if (action === 'syncPlatform') {
+      result = syncPlatform_(body)
     } else if (action === 'syncAll') {
-      result = syncAll_(body)
+      result = syncClients_(body)
     } else {
-      result = { ok: false, error: 'Unknown action: ' + action }
+      result = { ok: false, error: 'Action inconnue : ' + action }
     }
-
     return json_(result)
   } catch (err) {
     return json_({ ok: false, error: String(err) })
+  } finally {
+    lock.releaseLock()
   }
 }
 
-function syncAll_(body) {
-  var now = new Date().toISOString()
-  var clients = body.clients || []
-  var barbers = body.barbers || []
-  var tickets = body.tickets || []
-  var services = body.services || []
-  var feedbacks = body.feedbacks || []
-  var redemptions = body.redemptions || []
-  var i
-
-  for (i = 0; i < clients.length; i++) {
-    clients[i].updatedAt = clients[i].updatedAt || now
-    upsert_('Clients', clients[i], 'id')
+/** Envoyé par le serveur après chaque action sur la file. */
+function syncPlatform_(body) {
+  var counts = {
+    salons: upsertMany_('Salons', body.salons),
+    prestations: upsertMany_('Prestations', body.services),
+    equipe: upsertMany_('Equipe', body.staff),
+    passages: upsertMany_('Passages', body.tickets),
+    avis: upsertMany_('Avis', body.feedbacks),
+    fileEnDirect: replaceQueues_(body.queues),
   }
-  for (i = 0; i < barbers.length; i++) {
-    barbers[i].updatedAt = barbers[i].updatedAt || now
-    upsert_('Barbers', barbers[i], 'id')
-  }
-  for (i = 0; i < tickets.length; i++) {
-    tickets[i].updatedAt = tickets[i].updatedAt || now
-    upsert_('Tickets', tickets[i], 'id')
-  }
-  for (i = 0; i < services.length; i++) {
-    services[i].updatedAt = services[i].updatedAt || now
-    upsert_('Services', services[i], 'id')
-  }
-  for (i = 0; i < feedbacks.length; i++) {
-    feedbacks[i].updatedAt = feedbacks[i].updatedAt || now
-    upsert_('Feedbacks', feedbacks[i], 'id')
-  }
-  for (i = 0; i < redemptions.length; i++) {
-    redemptions[i].updatedAt = redemptions[i].updatedAt || now
-    upsert_('Redemptions', redemptions[i], 'id')
-  }
-
-  if (body.log) {
-    appendLog_(body.log)
-  }
-
-  return {
-    ok: true,
-    action: 'syncAll',
-    counts: {
-      clients: clients.length,
-      barbers: barbers.length,
-      tickets: tickets.length,
-      services: services.length,
-      feedbacks: feedbacks.length,
-      redemptions: redemptions.length,
-    },
-  }
+  if (body.log) appendLog_(body.log)
+  return { ok: true, action: 'syncPlatform', counts: counts }
 }
 
-function appendLog_(body) {
-  var sheet = SpreadsheetApp.getActive().getSheetByName('ActivityLog')
-  var headers = SHEETS.ActivityLog
-  var row = headers.map(function (key) {
-    if (key === 'timestamp') return body.timestamp || new Date().toISOString()
-    if (key === 'payload') {
-      return typeof body.payload === 'string'
-        ? body.payload
-        : JSON.stringify(body.payload || {})
-    }
-    return body[key] != null ? body[key] : ''
+/**
+ * Remplace le classement de chaque salon reçu. Un envoi plus ancien que le
+ * dernier écrit pour ce salon (stamp) est ignoré.
+ */
+function replaceQueues_(queues) {
+  if (!queues || !queues.length) return 0
+  var props = PropertiesService.getScriptProperties()
+  var fresh = queues.filter(function (q) {
+    var last = Number(props.getProperty('queue:' + q.salonId) || 0)
+    return Number(q.stamp || 0) >= last
   })
-  sheet.appendRow(row)
+  if (!fresh.length) return 0
+
+  var name = 'File en direct'
+  var sheet = SpreadsheetApp.getActive().getSheetByName(name)
+  var headers = SHEETS[name]
+  var width = headers.length
+  var lastRow = sheet.getLastRow()
+  var data = lastRow > 1 ? sheet.getRange(2, 1, lastRow - 1, width).getValues() : []
+  var replaced = {}
+  fresh.forEach(function (q) { replaced[String(q.salonId)] = true })
+
+  var kept = data.filter(function (row) { return !replaced[String(row[0])] })
+  var written = 0
+  fresh.forEach(function (q) {
+    ;(q.rows || []).forEach(function (row) {
+      kept.push(headers.map(function (key) { return row[key] != null ? row[key] : '' }))
+      written++
+    })
+    props.setProperty('queue:' + q.salonId, String(q.stamp || 0))
+  })
+  kept.sort(function (a, b) {
+    return String(a[1]).localeCompare(String(b[1])) || rankOf_(a[2]) - rankOf_(b[2])
+  })
+
+  if (lastRow > 1) sheet.getRange(2, 1, lastRow - 1, width).clearContent()
+  if (kept.length) sheet.getRange(2, 1, kept.length, width).setValues(kept)
+  return written
+}
+
+function rankOf_(position) {
+  if (position === 'Au fauteuil') return 0
+  if (position === 'En chemin') return 9999
+  return Number(position) || 9998
+}
+
+/** Envoyé par le téléphone du client (compte, points, récompenses). */
+function syncClients_(body) {
+  var counts = {
+    clients: upsertMany_('Clients', body.clients),
+    redemptions: upsertMany_('Redemptions', body.redemptions),
+  }
+  if (body.log) appendLog_(body.log)
+  return { ok: true, action: 'syncAll', counts: counts }
+}
+
+function appendLog_(log) {
+  var sheet = SpreadsheetApp.getActive().getSheetByName('Journal')
+  var details = log.details
+  if (details == null && (log.entityType || log.entityId)) {
+    details = [log.entityType, log.entityId].filter(String).join(' ')
+  }
+  var values = {
+    timestamp: log.timestamp || new Date().toISOString(),
+    origin: log.origin || 'application',
+    event: log.event || '',
+    salon: log.salon || '',
+    actorRole: log.actorRole || '',
+    actorName: log.actorName || '',
+    summary: log.summary || '',
+    details: details || '',
+  }
+  sheet.appendRow(SHEETS.Journal.map(function (key) { return values[key] }))
   return { ok: true, action: 'log' }
 }
 
-function upsert_(sheetName, data, idKey) {
-  if (!data || !data[idKey]) {
-    return { ok: false, error: 'Missing id for ' + sheetName }
-  }
+/**
+ * Met à jour (ou ajoute) des lignes par `id` en une seule écriture.
+ * Une ligne plus ancienne (`stamp` inférieur) n’écrase jamais une plus récente.
+ */
+function upsertMany_(sheetName, rows) {
+  if (!rows || !rows.length) return 0
   var sheet = SpreadsheetApp.getActive().getSheetByName(sheetName)
   var headers = SHEETS[sheetName]
-  var values = sheet.getDataRange().getValues()
-  var idCol = headers.indexOf(idKey)
-  var rowIndex = -1
-  var r
-
-  // Map header name → column index from row 1 (supports migrated columns)
-  var headerRow = values[0] || []
-  var colByName = {}
-  for (var c = 0; c < headerRow.length; c++) {
-    colByName[String(headerRow[c])] = c
-  }
-  var liveIdCol =
-    colByName[idKey] != null ? colByName[idKey] : idCol
-
-  for (r = 1; r < values.length; r++) {
-    if (String(values[r][liveIdCol]) === String(data[idKey])) {
-      rowIndex = r + 1
-      break
-    }
-  }
-
-  var row = headers.map(function (key) {
-    return data[key] != null ? data[key] : ''
-  })
-
-  if (rowIndex > 0) {
-    // Write by header order expected by SHEETS definition
-    ensureHeaderOrder_(sheet, headers)
-    sheet.getRange(rowIndex, 1, 1, headers.length).setValues([row])
-    return { ok: true, action: 'update', sheet: sheetName, id: data[idKey] }
-  }
-
-  ensureHeaderOrder_(sheet, headers)
-  sheet.appendRow(row)
-  return { ok: true, action: 'insert', sheet: sheetName, id: data[idKey] }
-}
-
-function ensureHeaderOrder_(sheet, headers) {
-  var lastCol = Math.max(sheet.getLastColumn(), 1)
-  var existing = sheet.getRange(1, 1, 1, lastCol).getValues()[0]
-  var needsRewrite = existing.length < headers.length
+  var width = headers.length
+  var lastRow = sheet.getLastRow()
+  var data = lastRow > 1 ? sheet.getRange(2, 1, lastRow - 1, width).getValues() : []
+  var idCol = headers.indexOf('id')
+  var stampCol = headers.indexOf('stamp')
+  var index = {}
   var i
-  if (!needsRewrite) {
-    for (i = 0; i < headers.length; i++) {
-      if (String(existing[i]) !== headers[i]) {
-        needsRewrite = true
-        break
-      }
+  for (i = 0; i < data.length; i++) index[String(data[i][idCol])] = i
+
+  var changed = 0
+  for (i = 0; i < rows.length; i++) {
+    var row = rows[i]
+    if (!row || row.id == null) continue
+    var values = headers.map(function (key) { return row[key] != null ? row[key] : '' })
+    var at = index[String(row.id)]
+    if (at === undefined) {
+      index[String(row.id)] = data.length
+      data.push(values)
+    } else {
+      if (stampCol >= 0 && Number(data[at][stampCol]) > Number(row.stamp || 0)) continue
+      data[at] = values
     }
+    changed++
   }
-  if (needsRewrite) {
-    sheet.getRange(1, 1, 1, headers.length).setValues([headers])
-    sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold')
-  }
+  if (data.length) sheet.getRange(2, 1, data.length, width).setValues(data)
+  return changed
 }
 
 function ensureSheets_() {
   var ss = SpreadsheetApp.getActive()
   Object.keys(SHEETS).forEach(function (name) {
-    var sheet = ss.getSheetByName(name)
     var headers = SHEETS[name]
-    if (!sheet) {
-      sheet = ss.insertSheet(name)
-      sheet.appendRow(headers)
-      sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold')
-      sheet.setFrozenRows(1)
-      return
+    var sheet = ss.getSheetByName(name) || ss.insertSheet(name)
+    var current = sheet.getLastColumn() > 0
+      ? sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0]
+      : []
+    var same = current.length >= headers.length
+    for (var i = 0; same && i < headers.length; i++) {
+      if (String(current[i]) !== headers[i]) same = false
     }
-    if (sheet.getLastRow() === 0) {
-      sheet.appendRow(headers)
-      sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold')
+    if (!same) {
+      sheet.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold')
       sheet.setFrozenRows(1)
-      return
-    }
-    // Ajoute les colonnes manquantes sans casser les données
-    var existing = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0]
-    for (var i = 0; i < headers.length; i++) {
-      if (existing.indexOf(headers[i]) === -1) {
-        sheet.insertColumnAfter(sheet.getLastColumn())
-        sheet
-          .getRange(1, sheet.getLastColumn())
-          .setValue(headers[i])
-          .setFontWeight('bold')
-        existing.push(headers[i])
-      }
     }
   })
 }

@@ -12,21 +12,30 @@ const OPTIONS: { id: FeedbackKind; label: string; hint: string }[] = [
   },
 ]
 
+type SubmitResult = { ok: true } | { ok: false; error: string }
+
 export function CutFeedbackForm({
   ticketId,
   barberName,
   onDone,
+  submit,
+  already: alreadySent = false,
 }: {
   ticketId: string
   barberName?: string | null
   onDone?: () => void
+  /** Envoi vers le serveur partagé ; sinon avis local. */
+  submit?: (kind: FeedbackKind, comment: string) => Promise<SubmitResult>
+  already?: boolean
 }) {
   const { state, submitFeedback } = useApp()
-  const already = state.feedbacks.some((f) => f.ticketId === ticketId)
+  const already =
+    alreadySent || (!submit && state.feedbacks.some((f) => f.ticketId === ticketId))
   const [kind, setKind] = useState<FeedbackKind>('good')
   const [comment, setComment] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [ok, setOk] = useState(false)
+  const [sending, setSending] = useState(false)
 
   if (already || ok) {
     return (
@@ -43,9 +52,14 @@ export function CutFeedbackForm({
   return (
     <form
       className="feedback-card"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault()
-        const result = submitFeedback({ ticketId, kind, comment })
+        if (sending) return
+        setSending(true)
+        const result = submit
+          ? await submit(kind, comment)
+          : submitFeedback({ ticketId, kind, comment })
+        setSending(false)
         if (!result.ok) {
           setError(result.error)
           return
@@ -103,8 +117,12 @@ export function CutFeedbackForm({
 
       {error && <p className="form-error">{error}</p>}
 
-      <button type="submit" className="btn">
-        {kind === 'reclamation' ? 'Envoyer la réclamation' : 'Envoyer l’avis'}
+      <button type="submit" className="btn" disabled={sending}>
+        {sending
+          ? 'Envoi…'
+          : kind === 'reclamation'
+            ? 'Envoyer la réclamation'
+            : 'Envoyer l’avis'}
       </button>
     </form>
   )

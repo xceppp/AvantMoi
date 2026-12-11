@@ -141,6 +141,7 @@ interface AppStoreValue {
   demoMode: boolean
   switchDemoRole: (role: UserRole) => void
   resetDemo: () => void
+  addLoyaltyPoints: (points: number) => void
 }
 
 const AppStore = createContext<AppStoreValue | null>(null)
@@ -1685,6 +1686,30 @@ export function AppProvider({
       : { ok: false as const, error: result.error || 'Échec sync' }
   }, [mode, state, session])
 
+  const addLoyaltyPoints = useCallback((points: number) => {
+    setState((s) => {
+      if (!s.sessionAccountId || points <= 0) return s
+      const next = {
+        ...s,
+        accounts: s.accounts.map((a) =>
+          a.id === s.sessionAccountId
+            ? {
+                ...a,
+                loyaltyPoints: a.loyaltyPoints + points,
+                pointsEarnedTotal: a.pointsEarnedTotal + points,
+              }
+            : a,
+        ),
+      }
+      return track(next, {
+        event: 'points_earned',
+        summary: `+${points} points après une coupe`,
+        entityType: 'account',
+        entityId: s.sessionAccountId,
+      })
+    })
+  }, [])
+
   const value = useMemo(
     () => ({
       state,
@@ -1732,6 +1757,7 @@ export function AppProvider({
       demoMode: mode === 'demo',
       switchDemoRole,
       resetDemo,
+      addLoyaltyPoints,
     }),
     [
       state,
@@ -1779,6 +1805,7 @@ export function AppProvider({
       mode,
       switchDemoRole,
       resetDemo,
+      addLoyaltyPoints,
     ],
   )
 

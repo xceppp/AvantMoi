@@ -16,6 +16,7 @@ export function MenuTile({
   hint,
   onClick,
   delay = 0,
+  'data-guide': guide,
 }: {
   icon: IconName
   kicker: string
@@ -23,10 +24,12 @@ export function MenuTile({
   hint: ReactNode
   onClick: () => void
   delay?: number
+  'data-guide'?: string
 }) {
   return (
     <button
       type="button"
+      data-guide={guide}
       className="home-menu-btn"
       onClick={onClick}
       style={{ animationDelay: `${delay}ms` }}

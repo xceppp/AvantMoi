@@ -1,61 +1,70 @@
-import { useEffect } from 'react'
+import { Route, Routes } from 'react-router-dom'
 import { AppShell } from '../../components/AppShell'
-import { findOpenTicket } from '../../logic/shops'
+import { MyPlaceContext, useMyPlace } from '../../platform/client/useMyPlace'
 import { useApp } from '../../store/AppStore'
-import { ClientCompare } from './ClientCompare'
 import { ClientDiscover } from './ClientDiscover'
-import { ClientDone } from './ClientDone'
 import { ClientHistory } from './ClientHistory'
-import { ClientHome } from './ClientHome'
 import { ClientProfile } from './ClientProfile'
-import { ClientService } from './ClientService'
-import { ClientTicket } from './ClientTicket'
+import { MyPlace } from './salons/MyPlace'
+import { SalonPage } from './salons/SalonPage'
+import { SalonService } from './salons/SalonService'
 
-const STEP_TITLE = {
-  discover: 'Menu',
-  home: 'Quelle coupe ?',
-  service: 'Quelle coupe ?',
-  compare: 'Votre attente',
-  ticket: 'Ma place',
-  done: 'Terminé',
+function ClientHome() {
+  const { state } = useApp()
+  if (state.clientStep === 'history') return <ClientHistory />
+  if (state.clientStep === 'profile') return <ClientProfile />
+  return <ClientDiscover />
+}
+
+const HOME_TITLE = {
   history: 'Mes coupes',
   profile: 'Mon profil',
 } as const
 
 export function ClientApp() {
-  const { state, session, focusMyTicket } = useApp()
-  const openTicket = findOpenTicket(state, session?.id ?? null)
-
-  useEffect(() => {
-    if (
-      openTicket &&
-      (state.clientStep === 'discover' ||
-        state.clientStep === 'home' ||
-        state.clientStep === 'service' ||
-        state.clientStep === 'compare')
-    ) {
-      focusMyTicket()
-    }
-  }, [focusMyTicket, openTicket, state.clientStep])
-
-  let screen = <ClientDiscover />
-  if (openTicket && state.clientStep === 'ticket') screen = <ClientTicket />
-  else if (openTicket && state.clientStep === 'history')
-    screen = <ClientHistory />
-  else if (openTicket && state.clientStep === 'profile')
-    screen = <ClientProfile />
-  else if (openTicket) screen = <ClientTicket />
-  else if (state.clientStep === 'home') screen = <ClientHome />
-  else if (state.clientStep === 'service') screen = <ClientService />
-  else if (state.clientStep === 'compare') screen = <ClientCompare />
-  else if (state.clientStep === 'ticket') screen = <ClientTicket />
-  else if (state.clientStep === 'done') screen = <ClientDone />
-  else if (state.clientStep === 'history') screen = <ClientHistory />
-  else if (state.clientStep === 'profile') screen = <ClientProfile />
+  const { state } = useApp()
+  const myPlace = useMyPlace()
+  const homeTitle =
+    state.clientStep === 'history' || state.clientStep === 'profile'
+      ? HOME_TITLE[state.clientStep]
+      : 'Menu'
 
   return (
-    <AppShell title={STEP_TITLE[state.clientStep]} showAlert>
-      {screen}
-    </AppShell>
+    <MyPlaceContext.Provider value={myPlace}>
+      <Routes>
+        <Route
+          path="salon/:salonId"
+          element={
+            <AppShell title="Salon">
+              <SalonPage />
+            </AppShell>
+          }
+        />
+        <Route
+          path="salon/:salonId/:serviceId"
+          element={
+            <AppShell title="Votre attente">
+              <SalonService />
+            </AppShell>
+          }
+        />
+        <Route
+          path="place"
+          element={
+            <AppShell title="Ma place">
+              <MyPlace />
+            </AppShell>
+          }
+        />
+        <Route
+          path="*"
+          element={
+            <AppShell title={homeTitle} showAlert>
+              <ClientHome />
+            </AppShell>
+          }
+        />
+      </Routes>
+    </MyPlaceContext.Provider>
   )
 }

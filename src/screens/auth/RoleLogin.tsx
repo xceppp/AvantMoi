@@ -1,7 +1,10 @@
-import { useState } from 'react'
+import { useContext, useState } from 'react'
+import { AUDIENCE, ClientAudienceContext } from '../client/audience'
 import { PhoneField } from '../../components/PhoneField'
 import { TopbarBrand } from '../../components/TopbarBrand'
 import { SALON_PHONES } from '../../data/seed'
+import { canonicalPhone } from '../../logic/phone'
+import { useTestAccess } from '../../platform/client/testAccess'
 import { reverseGeocodeCity } from '../../services/osmPlaces'
 import { useApp } from '../../store/AppStore'
 import type { UserRole } from '../../types'
@@ -29,6 +32,12 @@ const COPY: Record<
 
 type ClientMode = 'login' | 'register'
 
+const TEST_CLIENTS = [
+  { fullName: 'Amal Idrissi', phone: '+212 7 00 00 00 01' },
+  { fullName: 'Bilal Amrani', phone: '+212 7 00 00 00 02' },
+  { fullName: 'Chaimae Ouali', phone: '+212 7 00 00 00 03' },
+]
+
 export function RoleLogin({
   expectedRole,
   portalLabel,
@@ -37,6 +46,7 @@ export function RoleLogin({
   portalLabel: string
 }) {
   const { loginWithPhone, registerClient, state } = useApp()
+  const audience = useContext(ClientAudienceContext)
   const [mode, setMode] = useState<ClientMode>('login')
   const [phone, setPhone] = useState('')
   const [fullName, setFullName] = useState('')
@@ -49,6 +59,23 @@ export function RoleLogin({
   const [error, setError] = useState<string | null>(null)
   const copy = COPY[expectedRole]
   const isClientRegister = expectedRole === 'client' && mode === 'register'
+  const testAccess = useTestAccess(30_000)
+
+  function enterAsTestClient(client: (typeof TEST_CLIENTS)[number]) {
+    const stored = canonicalPhone(client.phone)
+    if (state.accounts.some((a) => a.phone === stored && a.role === 'client')) {
+      const result = loginWithPhone(stored, 'client')
+      setError(result.ok ? null : result.error)
+      return
+    }
+    const result = registerClient({
+      phone: stored,
+      fullName: client.fullName,
+      city: 'Meknès',
+      location: null,
+    })
+    setError(result.ok ? null : result.error)
+  }
 
   function switchMode(next: ClientMode) {
     setMode(next)
@@ -123,7 +150,8 @@ export function RoleLogin({
 
       <div className="app-content login-body">
         <p className="eyebrow">
-          {state.salon.name} · {portalLabel}
+          {audience ? `AvantMoi · Espace ${AUDIENCE[audience].label}` : state.salon.name} ·{' '}
+          {portalLabel}
         </p>
         <h1>
           {isClientRegister ? 'Créer mon compte' : copy.title}
@@ -133,6 +161,25 @@ export function RoleLogin({
             ? 'Renseignez votre numéro, votre nom complet et votre ville pour rejoindre AvantMoi.'
             : copy.lead}
         </p>
+
+        {expectedRole === 'client' && testAccess && (
+          <div className="panel quick-access">
+            <p className="tiny muted">Accès test · touchez un client pour entrer directement</p>
+            <div className="quick-access-list">
+              {TEST_CLIENTS.map((client) => (
+                <button
+                  key={client.phone}
+                  type="button"
+                  className="quick-access-btn"
+                  onClick={() => enterAsTestClient(client)}
+                >
+                  <strong>{client.fullName}</strong>
+                  <span>{client.phone}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         <form className="stack" onSubmit={submit}>
           <label className="form-row">

@@ -1,10 +1,17 @@
 import { useState } from 'react'
 import { BackArrow } from '../../components/BackArrow'
 import { CutFeedbackForm } from '../../components/CutFeedbackForm'
-import { FEEDBACK_LABEL } from '../../logic/feedback'
-import { listFloors } from '../../logic/shops'
+import { usePlatform } from '../../platform/client/PlatformProvider'
+import { errorMessage } from '../../platform/client/transport'
+import { useVisits, type Visit } from '../../platform/client/useMyPlace'
 import { useApp } from '../../store/AppStore'
-import { ShopBar } from './ShopBar'
+
+const STATUS_LABEL: Record<string, string> = {
+  completed: 'Terminé',
+  cancelled: 'Annulé',
+  absent: 'Absent',
+  expired: 'Expiré',
+}
 
 function formatDate(ts: number) {
   return new Intl.DateTimeFormat('fr-MA', {
@@ -14,113 +21,79 @@ function formatDate(ts: number) {
 }
 
 export function ClientHistory() {
-  const { state, session, setClientStep, focusMyTicket } = useApp()
+  const { setClientStep } = useApp()
+  const { transport } = usePlatform()
+  const [visits] = useVisits()
   const [openFeedbackId, setOpenFeedbackId] = useState<string | null>(null)
-  const hasOpen = state.tickets.some(
-    (t) =>
-      session &&
-      t.clientAccountId === session.id &&
-      (t.status === 'waiting' ||
-        t.status === 'called' ||
-        t.status === 'in_service'),
-  )
+  const [sent, setSent] = useState<string[]>([])
+  const history = visits ?? []
 
-  const history = listFloors(state)
-    .flatMap((shop) =>
-      shop.tickets.map((ticket) => ({ ticket, shopName: shop.name })),
-    )
-    .filter(
-      ({ ticket }) =>
-        session &&
-        (ticket.clientAccountId === session.id ||
-          ticket.phone === session.phone) &&
-        (ticket.status === 'completed' ||
-          ticket.status === 'cancelled' ||
-          ticket.status === 'absent'),
-    )
-    .sort(
-      (a, b) =>
-        (b.ticket.completedAt ?? b.ticket.createdAt) -
-        (a.ticket.completedAt ?? a.ticket.createdAt),
-    )
+  async function sendFeedback(visit: Visit, kind: string, comment: string) {
+    try {
+      await transport.call('ticket.feedback', {
+        ticketId: visit.ticketId,
+        token: visit.token,
+        kind,
+        comment,
+      })
+      setSent((list) => [...list, visit.ticketId])
+      return { ok: true as const }
+    } catch (err) {
+      return { ok: false as const, error: errorMessage(err) }
+    }
+  }
 
   return (
     <>
-      <BackArrow
-        onClick={() => (hasOpen ? focusMyTicket() : setClientStep('discover'))}
-        label={hasOpen ? 'Retour à ma place' : 'Retour au menu'}
-      />
-      {!hasOpen && <ShopBar />}
-      <h1>Vos coupes passées</h1>
+      <BackArrow onClick={() => setClientStep('discover')} label="Retour au menu" />
+      <h1>Vos passages</h1>
       <p className="lead">
-        Chaque passage terminé reste lié à votre numéro, quel que soit le
-        salon.
+        Chaque passage terminé sur AvantMoi reste ici, quel que soit le salon.
       </p>
 
       {history.length === 0 && (
         <div className="panel">
-          Aucune coupe pour le moment. Après votre premier passage, il
+          Aucun passage pour le moment. Après votre premier passage, il
           apparaîtra ici.
         </div>
       )}
 
       <div className="card-grid auto">
-        {history.map(({ ticket, shopName }) => {
-          const floor = listFloors(state).find((shop) =>
-            shop.tickets.some((item) => item.id === ticket.id),
-          )
-          const service =
-            floor?.services.find((s) => s.id === ticket.serviceId)?.name ??
-            'Service'
-          const barber =
-            floor?.barbers.find((b) => b.id === ticket.assignedBarberId) ??
-            floor?.barbers.find((b) => b.id === ticket.preferredBarberId)
-          const when = ticket.completedAt ?? ticket.createdAt
-          const statusLabel =
-            ticket.status === 'completed'
-              ? 'Terminé'
-              : ticket.status === 'cancelled'
-                ? 'Annulé'
-                : 'Absent'
-          const existing = state.feedbacks.find((f) => f.ticketId === ticket.id)
-          const canReview =
-            ticket.status === 'completed' && !existing
-
+        {history.map((visit) => {
+          const canReview = visit.status === 'completed'
           return (
-            <article key={ticket.id} className="history-card">
+            <article key={visit.ticketId} className="history-card">
               <header className="row-between">
-                <strong>{service}</strong>
+                <strong>{visit.serviceName}</strong>
                 <span
-                  className={`status-pill ${
-                    ticket.status === 'completed' ? 'ok' : 'neutral'
-                  }`}
+                  className={`status-pill ${visit.status === 'completed' ? 'ok' : 'neutral'}`}
                 >
-                  {statusLabel}
+                  {STATUS_LABEL[visit.status] ?? visit.status}
                 </span>
               </header>
               <div className="sub">
-                {shopName}
-                {barber ? ` · avec ${barber.name}` : ''}
+                {visit.salonName}
+                {visit.staffName ? ` · avec ${visit.staffName}` : ''}
               </div>
-              <div className="sub">{formatDate(when)}</div>
-              {existing && (
-                <span className="tiny muted">
-                  Avis envoyé · {FEEDBACK_LABEL[existing.kind]}
-                </span>
-              )}
-              {canReview && openFeedbackId !== ticket.id && (
+              <div className="sub">
+                {formatDate(visit.at)}
+                {visit.points > 0 ? ` · +${visit.points} pts` : ''}
+              </div>
+              {canReview && openFeedbackId !== visit.ticketId && !sent.includes(visit.ticketId) && (
                 <button
                   type="button"
                   className="btn-ghost"
-                  onClick={() => setOpenFeedbackId(ticket.id)}
+                  onClick={() => setOpenFeedbackId(visit.ticketId)}
                 >
                   Donner un avis / réclamation
                 </button>
               )}
-              {canReview && openFeedbackId === ticket.id && (
+              {canReview && (openFeedbackId === visit.ticketId || sent.includes(visit.ticketId)) && (
                 <CutFeedbackForm
-                  ticketId={ticket.id}
-                  barberName={barber?.name ?? null}
+                  ticketId={visit.ticketId}
+                  barberName={visit.staffName}
+                  already={sent.includes(visit.ticketId)}
+                  submit={(kind, comment) => sendFeedback(visit, kind, comment)}
                   onDone={() => setOpenFeedbackId(null)}
                 />
               )}

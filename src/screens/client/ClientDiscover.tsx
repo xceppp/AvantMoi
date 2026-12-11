@@ -2,62 +2,82 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { BackArrow, CircleArrow } from '../../components/BackArrow'
 import { MenuTile } from '../../components/MenuTile'
 import { distanceKm } from '../../logic/geo'
-import {
-  findOpenTicket,
-  resolveFloor,
-  shopStatusLabel,
-  shopTone,
-} from '../../logic/shops'
+import { useNavigate } from 'react-router-dom'
 import { mergeDirectoryWithFloors } from '../../logic/shopProfile'
-import { LIVE_SHOP_ID } from '../../data/shops'
 import { fetchNearbyBarbers, geocodePlace } from '../../services/osmPlaces'
 import { useApp } from '../../store/AppStore'
-import type { AppState, DirectoryShop } from '../../types'
+import type { DirectoryShop } from '../../types'
 import { ShopMap } from './ShopMap'
 import { ShopProfileCard } from './ShopProfileCard'
+import { PlaceBanner } from './salons/PlaceBanner'
+import { SalonDirectory } from './salons/SalonDirectory'
+import { useClientBase } from './salons/paths'
+import { GuideTour, replayGuide, type GuideStep } from '../../components/GuideTour'
+import { AUDIENCE, useClientAudience, type ClientAudience } from './audience'
 
-type MenuSection = 'home' | 'availability' | 'favorites'
+type MenuSection = 'home' | 'availability'
+
+const HOME_GUIDE_ID = 'home'
+
+function homeGuide(audience: ClientAudience): GuideStep[] {
+  const place = audience === 'women' ? 'la bienvenue' : 'le bienvenu'
+  return [
+    {
+      title: `Soyez ${place} sur AvantMoi`,
+      text: 'Voici en quelques secondes comment prendre votre place sans attendre au salon. Vous pouvez passer ce guide à tout moment.',
+    },
+    {
+      target: '[data-guide="salons"] .salon-card',
+      title: 'Touchez un salon',
+      text: 'Chaque carte est un salon. Touchez-la pour voir ses services, son équipe et sa file en direct.',
+    },
+    {
+      target: '[data-guide="status"]',
+      title: 'L’attente en un coup d’œil',
+      text: 'Ici : le nombre de personnes devant vous, ou « Disponible maintenant » quand un fauteuil est libre.',
+    },
+    {
+      target: '[data-guide="filters"]',
+      title: 'Filtrer par service',
+      text: 'Gardez seulement les salons qui proposent le service voulu.',
+    },
+    {
+      target: '[data-guide="points"]',
+      title: 'Vos points fidélité',
+      text: 'Chaque passage vous rapporte des points, échangeables contre des extras dans les salons.',
+    },
+    {
+      target: '.app-topbar .profile-dot',
+      title: 'Votre profil',
+      text: 'Ce rond ouvre votre profil : historique, points et déconnexion.',
+    },
+  ]
+}
 type AvailMode = 'map' | 'proximity' | 'availability'
 
-function availabilityScore(shop: DirectoryShop, state: AppState): number {
-  const floor = resolveFloor(state, shop.id)
-  if (shop.live && floor) {
-    const free = floor.barbers.filter(
-      (b) => b.active && b.workStatus === 'available',
-    ).length
-    const waiting = floor.tickets.filter(
-      (t) => t.status === 'waiting' || t.status === 'called',
-    ).length
-    return 1000 + free * 100 - waiting
-  }
-  if (floor) {
-    const tone = shopTone(floor)
-    if (tone === 'ok') return 500
-    if (tone === 'wait') return 200
-    return 100
-  }
-  return shop.live ? 50 : 10
+/** Les salons qui ont une file AvantMoi passent devant. */
+function availabilityScore(shop: DirectoryShop): number {
+  return shop.live ? 1 : 0
 }
 
-function shopWaitLabel(shop: DirectoryShop, state: AppState): string | null {
-  const floor = resolveFloor(state, shop.id)
-  if (!floor) return shop.live ? 'File en direct' : null
-  return shopStatusLabel(floor)
+function shopWaitLabel(shop: DirectoryShop): string | null {
+  return shop.live ? null : 'Pas encore sur AvantMoi'
 }
 
 export function ClientDiscover() {
   const {
     state,
     session,
-    enterShop,
     toggleFavorite,
     setClientLocation,
     setDirectory,
-    focusMyTicket,
     setShopBrowse,
     openClientProfile,
     demoMode,
   } = useApp()
+  const navigate = useNavigate()
+  const base = useClientBase()
+  const audience = useClientAudience()
   const [section, setSection] = useState<MenuSection>('home')
   const [availMode, setAvailMode] = useState<AvailMode | null>(null)
   const [phase, setPhase] = useState<
@@ -67,11 +87,8 @@ export function ClientDiscover() {
   const [query, setQuery] = useState('')
   const [searching, setSearching] = useState(false)
   const [activeId, setActiveId] = useState<string | null>(null)
-  const open = findOpenTicket(state, session?.id ?? null)
-  const openShop = open ? resolveFloor(state, open.shopId) : null
   const here = state.clientLocation
   const firstName = session?.name?.split(' ')[0] ?? ''
-  const favCount = state.favoriteShopIds.length
 
   const profiledDirectory = useMemo(
     () => mergeDirectoryWithFloors(state.directory, state),
@@ -82,9 +99,6 @@ export function ClientDiscover() {
     const origin = here ?? { lat: 0, lng: 0 }
     const needle = query.trim().toLowerCase()
     let list = profiledDirectory
-    if (section === 'favorites' || state.shopBrowse === 'favorites') {
-      list = list.filter((shop) => state.favoriteShopIds.includes(shop.id))
-    }
     if (needle && section === 'availability') {
       list = list.filter((shop) =>
         `${shop.name} ${shop.address} ${shop.area} ${shop.city} ${shop.description}`
@@ -96,7 +110,7 @@ export function ClientDiscover() {
     if (section === 'availability' && availMode === 'availability') {
       sorted.sort(
         (a, b) =>
-          availabilityScore(b, state) - availabilityScore(a, state) ||
+          availabilityScore(b) - availabilityScore(a) ||
           (here ? distanceKm(origin, a) - distanceKm(origin, b) : 0),
       )
     } else {
@@ -111,9 +125,6 @@ export function ClientDiscover() {
     profiledDirectory,
     query,
     section,
-    state,
-    state.favoriteShopIds,
-    state.shopBrowse,
   ])
 
   async function loadAround(lat: number, lng: number) {
@@ -170,23 +181,16 @@ export function ClientDiscover() {
     )
   }
 
-  useEffect(() => {
-    if (demoMode) {
-      setPhase('ready')
-      return
-    }
-    if (!here) {
-      locate()
-      return
-    }
-    if (state.directory.length === 0) void loadAround(here.lat, here.lng)
+  function openMap() {
+    setSection('availability')
+    setAvailMode(null)
+    setShopBrowse('nearby')
+    if (phase !== 'idle') return
+    if (demoMode) setPhase('ready')
+    else if (!here) locate()
+    else if (state.directory.length === 0) void loadAround(here.lat, here.lng)
     else setPhase('ready')
-  }, [])
-
-  useEffect(() => {
-    if (section === 'favorites') setShopBrowse('favorites')
-    else if (section === 'availability') setShopBrowse('nearby')
-  }, [section, setShopBrowse])
+  }
 
   async function searchPlace(event: FormEvent) {
     event.preventDefault()
@@ -250,13 +254,8 @@ export function ClientDiscover() {
     shops.findIndex((shop) => shop.id === activeId),
   )
   const activeShop = shops[activeIndex] ?? null
-  const waitLabel = activeShop ? shopWaitLabel(activeShop, state) : null
-  const waitTone = activeShop
-    ? (() => {
-        const floor = resolveFloor(state, activeShop.id)
-        return floor ? shopTone(floor) : activeShop.live ? 'ok' : 'neutral'
-      })()
-    : 'neutral'
+  const waitLabel = activeShop ? shopWaitLabel(activeShop) : null
+  const waitTone = 'neutral' as const
 
   const statusLine =
     demoMode && !here
@@ -279,98 +278,49 @@ export function ClientDiscover() {
     return (
       <div className="screen-enter">
         <div className="home-hero">
-          <p className="eyebrow">
-            {session?.city ? session.city : 'Espace client'}
-          </p>
+          <p className="eyebrow">Espace {AUDIENCE[audience].label}</p>
           <h1>Bonjour {firstName}</h1>
-          <p className="lead">
-            Prenez votre place avant d’arriver. Le point à gauche ouvre votre
-            profil.
-          </p>
-        </div>
-
-        {open && openShop && (
+          <p className="lead">Choisissez un salon et prenez votre place dans la file.</p>
           <button
             type="button"
-            className="open-ticket-card pulse-soft"
-            onClick={focusMyTicket}
+            className="guide-replay"
+            onClick={() => replayGuide(HOME_GUIDE_ID)}
           >
-            <span>Place en cours · {openShop.name}</span>
-            <strong>Voir ma place</strong>
+            Revoir le guide
           </button>
-        )}
+        </div>
 
-        {demoMode && !open && (
-          <div className="demo-atlas-card">
-            <p className="eyebrow">File de démonstration</p>
-            <h2>Barbershop Atlas</h2>
-            <p className="lead">
-              Meknès, sans demander la position. La carte et la localisation
-              restent dans Disponibilité.
-            </p>
-            <button
-              type="button"
-              className="btn"
-              onClick={() => enterShop(LIVE_SHOP_ID)}
-            >
-              Ouvrir Barbershop Atlas
-            </button>
-          </div>
-        )}
+        <PlaceBanner />
+
+        <SalonDirectory />
 
         <nav className="home-menu" aria-label="Menu principal">
           <MenuTile
-            icon="availability"
-            kicker="1 · Autour de vous"
-            title="Disponibilité"
-            hint={
-              open
-                ? 'Place en cours — terminez ou annulez pour changer de salon'
-                : 'Par carte, proximité ou file libre'
-            }
-            delay={40}
-            onClick={() => {
-              if (open) {
-                focusMyTicket()
-                return
-              }
-              setSection('availability')
-              setAvailMode(null)
-            }}
-          />
-          <MenuTile
-            icon="favorites"
-            kicker="2 · Enregistrés"
-            title="Favoris"
-            hint={
-              open
-                ? 'Place en cours — les autres salons sont verrouillés'
-                : favCount > 0
-                  ? `${favCount} salon${favCount > 1 ? 's' : ''} en favori`
-                  : 'Retrouver vos salons préférés'
-            }
-            delay={110}
-            onClick={() => {
-              if (open) {
-                focusMyTicket()
-                return
-              }
-              setSection('favorites')
-            }}
-          />
-          <MenuTile
             icon="points"
-            kicker="3 · Fidélité"
+            kicker="Fidélité"
             title="Mes points"
             hint={
               (session?.loyaltyPoints ?? 0) > 0
                 ? `${session?.loyaltyPoints} pts · extras des salons`
-                : 'Gagnez des points à chaque coupe · extras dès 10 pts'
+                : 'Des points à chaque passage · extras dès 10 pts'
             }
-            delay={180}
+            delay={40}
+            data-guide="points"
             onClick={() => openClientProfile('rewards')}
           />
+          {audience === 'men' && (
+            <MenuTile
+              icon="availability"
+              kicker="Autour de vous"
+              title="Carte des barbershops"
+              hint="Les barbershops du quartier, sur AvantMoi ou non"
+              delay={110}
+              onClick={openMap}
+            />
+          )}
         </nav>
+
+        <GuideTour id={HOME_GUIDE_ID} steps={homeGuide(audience)} />
       </div>
     )
   }
@@ -418,32 +368,22 @@ export function ClientDiscover() {
   }
 
   const sectionTitle =
-    section === 'favorites'
-      ? 'Mes favoris'
-      : availMode === 'map'
-        ? 'Par carte'
-        : availMode === 'proximity'
-          ? 'Par proximité'
-          : 'Par disponibilité'
+    availMode === 'map'
+      ? 'Par carte'
+      : availMode === 'proximity'
+        ? 'Par proximité'
+        : 'Par disponibilité'
 
   const sectionLead =
-    section === 'favorites'
-      ? 'Vos salons étoilés. Touchez l’étoile sur une fiche pour ajouter ou retirer.'
-      : availMode === 'map'
-        ? 'Touchez un salon sur la carte, puis prenez une place si la file est en direct.'
-        : availMode === 'proximity'
-          ? 'Liste ordonnée par distance. Localisez-vous pour un tri précis.'
-          : 'Les salons avec fauteuil libre ou file en direct montent en tête.'
+    availMode === 'map'
+      ? 'Touchez un salon sur la carte, puis prenez une place si la file est en direct.'
+      : availMode === 'proximity'
+        ? 'Liste ordonnée par distance. Localisez-vous pour un tri précis.'
+        : 'Les salons avec fauteuil libre ou file en direct montent en tête.'
 
   return (
     <div className="screen-enter">
-      <BackArrow
-        onClick={() => {
-          if (section === 'availability') setAvailMode(null)
-          else goHomeMenu()
-        }}
-        label={section === 'availability' ? 'Retour aux modes' : 'Retour au menu'}
-      />
+      <BackArrow onClick={() => setAvailMode(null)} label="Retour aux modes" />
 
       <div className="home-hero compact">
         <p className="eyebrow">
@@ -517,16 +457,7 @@ export function ClientDiscover() {
         </>
       )}
 
-      {open && openShop && (
-        <button
-          type="button"
-          className="open-ticket-card"
-          onClick={focusMyTicket}
-        >
-          <span>Place en cours · {openShop.name}</span>
-          <strong>Voir ma place</strong>
-        </button>
-      )}
+      <PlaceBanner />
 
       {here &&
         section === 'availability' &&
@@ -541,11 +472,9 @@ export function ClientDiscover() {
 
       {shops.length === 0 && phase === 'ready' && (
         <div className="panel">
-          {section === 'favorites'
-            ? 'Aucun favori pour le moment. Ouvrez Disponibilité et touchez l’étoile d’un salon.'
-            : query.trim()
-              ? 'Aucun salon ne correspond. Entrée cherche aussi un lieu.'
-              : 'Aucun barbershop trouvé ici.'}
+          {query.trim()
+            ? 'Aucun salon ne correspond. Entrée cherche aussi un lieu.'
+            : 'Aucun barbershop trouvé ici.'}
         </div>
       )}
 
@@ -567,7 +496,7 @@ export function ClientDiscover() {
             waitTone={waitTone}
             favorited={state.favoriteShopIds.includes(activeShop.id)}
             onToggleFavorite={() => toggleFavorite(activeShop.id)}
-            onEnter={() => enterShop(activeShop.id)}
+            onEnter={() => navigate(`${base}/salon/${activeShop.id}`)}
           />
           <CircleArrow
             direction="right"

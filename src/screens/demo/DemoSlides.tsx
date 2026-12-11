@@ -1,10 +1,9 @@
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import type { UserRole } from '../../types'
-import { DEMO_ROLE_PATH } from './demoPaths'
+import { DEMO_ROLE_PATH, type DemoRoleId } from './demoPaths'
 
 const ROLES: {
-  role: UserRole
+  role: DemoRoleId
   title: string
   text: string
   action: string
@@ -12,20 +11,26 @@ const ROLES: {
   {
     role: 'client',
     title: 'Le client',
-    text: 'Il compare l’attente de son coiffeur habituel et du premier disponible, choisit sa coupe, prend une place et suit son tour.',
+    text: 'Il choisit un salon et un service, voit l’attente, prend une place, puis valide son arrivée à la borne avec son code.',
     action: 'Voir l’espace client',
   },
   {
-    role: 'admin',
-    title: 'Le gérant',
-    text: 'Il consulte la file, ajoute un client arrivé sur place, et gère l’équipe et le menu.',
-    action: 'Voir l’espace gérant',
+    role: 'kiosk',
+    title: 'La borne d’accueil',
+    text: 'Une tablette à l’entrée du salon. Le client sans réservation prend un ticket ; celui qui a réservé valide son arrivée.',
+    action: 'Voir la borne',
   },
   {
     role: 'barber',
     title: 'Le coiffeur',
-    text: 'Il prévient le prochain client, l’appelle, puis indique le début et la fin de la coupe.',
+    text: 'Il voit les clients qu’il peut servir, appelle le suivant arrivé au salon, puis démarre et termine le service.',
     action: 'Voir l’espace coiffeur',
+  },
+  {
+    role: 'admin',
+    title: 'Le gérant',
+    text: 'Il suit la file, gère le personnel, les services, les horaires et la borne de son salon.',
+    action: 'Voir l’espace gérant',
   },
 ]
 
@@ -53,13 +58,15 @@ export function DemoSlides() {
           <h1>Bienvenue, Madame Slimani</h1>
           <p>
             AvantMoi sert à prendre sa place chez le coiffeur avant de se
-            déplacer. Le client suit son tour. Le salon travaille la même
-            file.
+            déplacer : barbershops, coiffure femme et salons mixtes. Le client
+            suit son tour. Le salon travaille la même file.
           </p>
           <p>
-            Chez Barbershop Atlas, une seule file réunit les places prises
-            dans l’application et les clients arrivés sur place. Personne
-            n’attend sans savoir quand ce sera son tour.
+            Dans chaque salon, une seule file réunit les places prises dans
+            l’application et les clients arrivés à la borne. On n’appelle que
+            les clients présents, sans perdre leur rang. La démonstration
+            montre Barbershop Atlas et le Salon Lina, avec des données
+            fictives.
           </p>
           <p className="deck-sign">Amine Boutahar et Yassine Mahmoudi</p>
 

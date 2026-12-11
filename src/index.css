@@ -2720,7 +2720,7 @@ h3 {
   }
 }
 
-/* Entry splash — logo fill over 4s */
+/* Entry splash — logo fill over 1s */
 .splash-screen {
   position: fixed;
   inset: 0;
@@ -2730,7 +2730,7 @@ h3 {
   padding: 24px;
   background:
     radial-gradient(ellipse at 50% 40%, #ffffff 0%, #f3f3f3 55%, #e8e8e8 100%);
-  transition: opacity 0.42s ease, visibility 0.42s ease;
+  transition: opacity 0.3s ease, visibility 0.3s ease;
 }
 
 .splash-screen.is-exiting {
@@ -2765,7 +2765,7 @@ h3 {
   height: 100%;
   object-fit: contain;
   clip-path: inset(100% 0 0 0);
-  animation: splashFill 4s cubic-bezier(0.4, 0, 0.15, 1) forwards;
+  animation: splashFill 1s cubic-bezier(0.4, 0, 0.15, 1) forwards;
 }
 
 .splash-signature {
@@ -2781,7 +2781,7 @@ h3 {
   text-transform: uppercase;
   color: var(--muted);
   opacity: 0;
-  animation: splashSignature 0.8s ease 0.6s forwards;
+  animation: splashSignature 0.4s ease 0.2s forwards;
 }
 
 .splash-signature strong {

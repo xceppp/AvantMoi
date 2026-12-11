@@ -81,16 +81,42 @@ export interface OpResult {
 
 /* ---------- utilitaires ---------- */
 
+let tape: { values: string[]; at: number } | null = null
+
+/** Rejoue les mêmes tirages au hasard : une action rejouée garde ses identifiants et jetons. */
+export function withRandomTape<T>(values: string[], fn: () => T): T {
+  const previous = tape
+  tape = { values, at: 0 }
+  try {
+    return fn()
+  } finally {
+    tape = previous
+  }
+}
+
+function taped(make: () => string) {
+  if (!tape) return make()
+  if (tape.at < tape.values.length) return tape.values[tape.at++]
+  const value = make()
+  tape.values.push(value)
+  tape.at += 1
+  return value
+}
+
 function randomHex(bytes: number) {
-  const arr = new Uint8Array(bytes)
-  globalThis.crypto.getRandomValues(arr)
-  return Array.from(arr, (b) => b.toString(16).padStart(2, '0')).join('')
+  return taped(() => {
+    const arr = new Uint8Array(bytes)
+    globalThis.crypto.getRandomValues(arr)
+    return Array.from(arr, (b) => b.toString(16).padStart(2, '0')).join('')
+  })
 }
 
 function randomDigits(count: number) {
-  const arr = new Uint32Array(count)
-  globalThis.crypto.getRandomValues(arr)
-  return Array.from(arr, (n) => String(n % 10)).join('')
+  return taped(() => {
+    const arr = new Uint32Array(count)
+    globalThis.crypto.getRandomValues(arr)
+    return Array.from(arr, (n) => String(n % 10)).join('')
+  })
 }
 
 export function newId(prefix: string) {

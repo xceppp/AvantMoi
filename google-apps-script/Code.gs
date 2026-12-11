@@ -76,21 +76,29 @@ function doGet() {
   return json_({
     ok: true,
     app: 'AvantMoi',
-    version: 'multi-salons · /clientm + /clientf · file en direct',
+    version: 'multi-salons · /clientm + /clientf · file en direct · stockage Sheet rapide',
     message: 'Google Sheet connecté. Utilisez POST depuis l’app.',
     sheets: Object.keys(SHEETS),
   })
 }
 
 function doPost(e) {
-  var lock = LockService.getScriptLock()
+  var body = {}
   try {
-    lock.waitLock(20000)
-    var body = {}
     if (e && e.postData && e.postData.contents) {
       body = JSON.parse(e.postData.contents)
     }
-    var action = body.action || 'log'
+  } catch (err) {
+    return json_({ ok: false, error: 'JSON illisible' })
+  }
+  var action = body.action || 'log'
+  var isState = action === 'stateGet' || action === 'stateSave'
+  // La file (_etat) et la copie lisible ont chacune leur verrou : l’une n’attend jamais l’autre.
+  var lock = isState
+    ? LockService.getScriptLock()
+    : LockService.getDocumentLock() || LockService.getScriptLock()
+  try {
+    lock.waitLock(20000)
     var result
 
     if (action === 'stateGet') {
@@ -154,10 +162,25 @@ function stateSheet_() {
   return sheet
 }
 
-/** Lit la file : version + texte JSON réparti sur plusieurs cellules. */
-function stateGet_(body) {
-  if (!stateAllowed_(body)) return { ok: false, error: 'forbidden' }
-  var sheet = stateSheet_()
+var STATE_CACHE_KEY = 'etat'
+
+/** Copie en mémoire Google (rapide) ; la Sheet reste la référence si elle manque. */
+function stateCachePut_(version, count, text) {
+  var cache = CacheService.getScriptCache()
+  try {
+    cache.put(STATE_CACHE_KEY, JSON.stringify({ v: version, c: count, t: text }), 21600)
+  } catch (err) {
+    cache.remove(STATE_CACHE_KEY)
+  }
+}
+
+/** Version + texte JSON réparti sur plusieurs cellules. */
+function stateRead_(sheet) {
+  var raw = CacheService.getScriptCache().get(STATE_CACHE_KEY)
+  if (raw) {
+    var hit = JSON.parse(raw)
+    return { version: hit.v, count: hit.c, text: hit.t }
+  }
   var head = sheet.getRange(1, 1, 1, 2).getValues()[0]
   var version = Number(head[0]) || 0
   var count = Number(head[1]) || 0
@@ -169,18 +192,29 @@ function stateGet_(body) {
       .map(function (row) { return String(row[0]).slice(1) })
       .join('')
   }
-  return { ok: true, version: version, state: text || null }
+  stateCachePut_(version, count, text)
+  return { version: version, count: count, text: text }
 }
 
-/** Écrit la file seulement si personne n’a écrit depuis la lecture (version). */
+/** Lit la file. */
+function stateGet_(body) {
+  if (!stateAllowed_(body)) return { ok: false, error: 'forbidden' }
+  var current = stateRead_(stateSheet_())
+  return { ok: true, version: current.version, state: current.text || null }
+}
+
+/**
+ * Écrit la file seulement si personne n’a écrit depuis la lecture (version).
+ * En cas de conflit, renvoie l’état actuel pour que le serveur rejoue ses actions.
+ */
 function stateSave_(body) {
   if (!stateAllowed_(body)) return { ok: false, error: 'forbidden' }
   var sheet = stateSheet_()
-  var head = sheet.getRange(1, 1, 1, 2).getValues()[0]
-  var version = Number(head[0]) || 0
-  var oldCount = Number(head[1]) || 0
+  var current = stateRead_(sheet)
+  var version = current.version
+  var oldCount = current.count
   if (version !== Number(body.expectedVersion)) {
-    return { ok: true, saved: false, version: version }
+    return { ok: true, saved: false, version: version, state: current.text || null }
   }
   var text = String(body.state || '')
   var rows = []
@@ -192,6 +226,7 @@ function stateSave_(body) {
   }
   sheet.getRange(1, 1, 1, 2).setValues([[String(version + 1), String(rows.length)]])
   SpreadsheetApp.flush()
+  stateCachePut_(version + 1, rows.length, text)
   return { ok: true, saved: true, version: version + 1 }
 }
 

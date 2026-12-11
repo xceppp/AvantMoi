@@ -66,9 +66,33 @@ export interface QueryState<T> {
   refresh: () => Promise<void>
 }
 
+const QUERY_CACHE = 'avantmoi-q:'
+const memoryCache = new Map<string, unknown>()
+
+function readCached<T>(key: string | null): T | null {
+  if (!key) return null
+  if (memoryCache.has(key)) return memoryCache.get(key) as T
+  try {
+    const raw = sessionStorage.getItem(QUERY_CACHE + key)
+    return raw ? (JSON.parse(raw) as T) : null
+  } catch {
+    return null
+  }
+}
+
+function writeCached(key: string, value: unknown) {
+  memoryCache.set(key, value)
+  try {
+    sessionStorage.setItem(QUERY_CACHE + key, JSON.stringify(value))
+  } catch {
+    /* stockage plein : la mémoire suffit */
+  }
+}
+
 /**
  * Lecture régulière du serveur. Les données précédentes restent affichées
- * pendant une coupure, avec l’erreur à côté.
+ * pendant une coupure, avec l’erreur à côté. Un écran déjà vu s’affiche tout
+ * de suite avec sa dernière copie, puis se met à jour.
  */
 export function usePlatformQuery<T>(
   op: string,
@@ -76,12 +100,14 @@ export function usePlatformQuery<T>(
   options: { auth?: Auth; intervalMs?: number } = {},
 ): QueryState<T> {
   const { transport } = usePlatform()
-  const [data, setData] = useState<T | null>(null)
-  const [error, setError] = useState<PlatformClientError | null>(null)
-  const [loading, setLoading] = useState(args !== null)
-  const [updatedAt, setUpdatedAt] = useState<number | null>(null)
   const argsKey = args === null ? null : JSON.stringify(args)
   const authKey = JSON.stringify(options.auth ?? {})
+  const cacheKey =
+    argsKey === null || transport.kind === 'local' ? null : `${op}|${argsKey}|${authKey}`
+  const [data, setData] = useState<T | null>(() => readCached<T>(cacheKey))
+  const [error, setError] = useState<PlatformClientError | null>(null)
+  const [loading, setLoading] = useState(args !== null && data === null)
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null)
   const seq = useRef(0)
   const retry = useRef<number | undefined>(undefined)
   const interval = options.intervalMs ?? (transport.kind === 'local' ? 4000 : 3000)
@@ -93,6 +119,7 @@ export function usePlatformQuery<T>(
     try {
       const result = await transport.call<T>(op, JSON.parse(argsKey), JSON.parse(authKey))
       if (mine !== seq.current) return
+      if (cacheKey) writeCached(cacheKey, result)
       setData(result)
       setError(null)
       setUpdatedAt(Date.now())
@@ -108,7 +135,7 @@ export function usePlatformQuery<T>(
     } finally {
       if (mine === seq.current) setLoading(false)
     }
-  }, [argsKey, authKey, interval, op, transport])
+  }, [argsKey, authKey, cacheKey, interval, op, transport])
 
   useEffect(() => {
     if (argsKey === null) {
@@ -116,7 +143,9 @@ export function usePlatformQuery<T>(
       setLoading(false)
       return
     }
-    setLoading(true)
+    const cached = readCached<T>(cacheKey)
+    setData(cached)
+    setLoading(cached === null)
     void refresh()
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') void refresh()
@@ -134,7 +163,7 @@ export function usePlatformQuery<T>(
       window.removeEventListener('online', onVisible)
       unsubscribe()
     }
-  }, [argsKey, interval, refresh, transport])
+  }, [argsKey, cacheKey, interval, refresh, transport])
 
   return { data, error, loading, updatedAt, refresh }
 }

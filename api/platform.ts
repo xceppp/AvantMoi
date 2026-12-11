@@ -5,7 +5,7 @@ import { handleNode } from '../src/platform/server/node.js'
 import { sheetStoreFromEnv } from '../src/platform/server/sheetStore.js'
 import { sheetsUrlFromEnv } from '../src/platform/server/sheets.js'
 
-const store = sheetStoreFromEnv()
+const store = sheetStoreFromEnv(waitUntil)
 const sheetsUrl = sheetsUrlFromEnv()
 const testAccess = testAccessFromEnv()
 

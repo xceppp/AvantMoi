@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
-const FILL_MS = 4000
-const EXIT_MS = 420
+const FILL_MS = 1100
+const EXIT_MS = 300
 const SESSION_KEY = 'avantmoi-splash-seen'
 
 type Phase = 'fill' | 'exit' | 'done'

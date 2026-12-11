@@ -1,4 +1,4 @@
-import { PlatformError, runOp, sweep, testAccessView } from '../ops'
+import { PlatformError, READ_ONLY_OPS, runOp, sweep, testAccessView } from '../ops'
 import type { Auth } from '../ops'
 import { createDemoSeed } from '../seed'
 import type { PlatformState } from '../types'
@@ -26,6 +26,7 @@ const OFFLINE_MESSAGE =
 export class HttpTransport implements Transport {
   kind = 'http' as const
   private url: string
+  private listeners = new Set<() => void>()
 
   constructor(url = '/api/platform') {
     this.url = url
@@ -64,11 +65,20 @@ export class HttpTransport implements Transport {
         res.status >= 500,
       )
     }
+    // Une action vient de changer la file : tous les écrans relisent sans attendre leur tour.
+    if (!READ_ONLY_OPS.has(op) && op !== 'test.access') {
+      queueMicrotask(() => {
+        for (const listener of this.listeners) listener()
+      })
+    }
     return body.data as T
   }
 
-  subscribe() {
-    return () => {}
+  subscribe(listener: () => void) {
+    this.listeners.add(listener)
+    return () => {
+      this.listeners.delete(listener)
+    }
   }
 }
 

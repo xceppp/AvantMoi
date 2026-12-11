@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useEffect, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { PortalFrame } from '../components/PortalFrame'
 import { usePlatform } from '../platform/client/PlatformProvider'
@@ -10,15 +10,13 @@ import type { UserRole } from '../types'
 import { RoleLogin } from './auth/RoleLogin'
 import { StaffLogin } from './staff/StaffLogin'
 
-const ManagerApp = lazy(() =>
-  import('./manager/ManagerApp').then((m) => ({ default: m.ManagerApp })),
-)
-const StaffApp = lazy(() =>
-  import('./staff/StaffApp').then((m) => ({ default: m.StaffApp })),
-)
-const ClientApp = lazy(() =>
-  import('./client/ClientApp').then((m) => ({ default: m.ClientApp })),
-)
+const loadManager = () => import('./manager/ManagerApp')
+const loadStaff = () => import('./staff/StaffApp')
+const loadClient = () => import('./client/ClientApp')
+
+const ManagerApp = lazy(() => loadManager().then((m) => ({ default: m.ManagerApp })))
+const StaffApp = lazy(() => loadStaff().then((m) => ({ default: m.StaffApp })))
+const ClientApp = lazy(() => loadClient().then((m) => ({ default: m.ClientApp })))
 
 /** Gérant et équipe : session donnée par le serveur, limitée à leur salon. */
 export function StaffPortal({ role }: { role: StaffRole }) {
@@ -60,6 +58,10 @@ export function RolePortal({
   chrome?: ReactNode
 }) {
   useSalonTheme(audience === 'women' ? 'women' : null)
+  // Télécharger l’écran suivant pendant la connexion : pas de « Chargement… » après.
+  useEffect(() => {
+    void (role === 'client' ? loadClient() : role === 'admin' ? loadManager() : loadStaff())
+  }, [role])
   return (
     <ClientAudienceContext.Provider value={audience}>
       <PortalFrame role={role} chrome={chrome}>

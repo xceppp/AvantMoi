@@ -1,4 +1,4 @@
-import { PlatformError, READ_ONLY_OPS, runOp, sweep, testAccessView } from '../ops.js'
+import { PlatformError, READ_ONLY_OPS, runOp, sweep, testAccessView, withRandomTape } from '../ops.js'
 import type { Auth } from '../ops.js'
 import { createLiveSeed } from '../seed.js'
 import type { PlatformState } from '../types.js'
@@ -7,13 +7,23 @@ import { buildSheetSync, postToSheet, sheetSnapshot } from './sheets.js'
 export interface Loaded {
   state: PlatformState | null
   version: number
+  /** L’état vient d’être relu à la source (pas une copie en mémoire). */
+  fresh?: boolean
 }
+
+/** Rejoue une action sur un état plus récent (écriture différée en conflit). */
+export type Replay = (base: PlatformState | null) => PlatformState
 
 /** Stockage partagé : `save` échoue si quelqu’un a écrit entre-temps. */
 export interface StateStore {
-  /** `fresh` : ignorer un éventuel cache de lecture (avant une écriture). */
+  /** `fresh` : ignorer un éventuel cache de lecture. */
   load(fresh?: boolean): Promise<Loaded>
   save(state: PlatformState, expectedVersion: number): Promise<boolean>
+  /**
+   * Écriture différée : l’état est retenu tout de suite et enregistré en arrière-plan.
+   * false si un autre appel a écrit depuis `baseVersion` (recommencer).
+   */
+  commit?(state: PlatformState, baseVersion: number, replay: Replay): boolean
 }
 
 export interface ApiResponse {
@@ -34,6 +44,13 @@ export interface ApiHooks {
   testAccess?: boolean
   /** Garde la fonction en vie pour une tâche lancée après la réponse (Vercel `waitUntil`). */
   defer?: (task: Promise<unknown>) => void
+}
+
+function errorResponse(error: PlatformError): ApiResponse {
+  return {
+    status: error.status,
+    body: { ok: false, code: error.code, message: error.message },
+  }
 }
 
 export async function handleApi(
@@ -57,61 +74,77 @@ export async function handleApi(
   if (typeof req.op !== 'string') {
     return { status: 400, body: { ok: false, code: 'invalid', message: 'Requête invalide.' } }
   }
+  const op = req.op
   const args =
     req.args && typeof req.args === 'object' ? (req.args as Record<string, unknown>) : {}
 
-  if (req.op === 'test.access') {
-    if (!hooks.testAccess) return { status: 200, body: { ok: true, data: { enabled: false } } }
-    const loaded = await store.load()
-    if (loaded.state && (loaded.state.sheetFilled || !hooks.sheetsUrl)) {
-      sweep(loaded.state, Date.now())
-      return { status: 200, body: { ok: true, data: testAccessView(loaded.state) } }
-    }
+  if (op === 'test.access' && !hooks.testAccess) {
+    return { status: 200, body: { ok: true, data: { enabled: false } } }
   }
 
-  const readOnly = READ_ONLY_OPS.has(req.op) || req.op === 'test.access'
+  const readOnly = READ_ONLY_OPS.has(op) || op === 'test.access'
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
-    const loaded = await store.load(!readOnly || attempt > 0)
+    const loaded = await store.load(store.commit ? attempt > 1 : !readOnly || attempt > 0)
     const state = loaded.state ?? createLiveSeed()
     const now = Date.now()
     // Première fois : tout recopier dans les onglets lisibles, pas seulement la différence.
     const fill = Boolean(hooks.sheetsUrl) && !state.sheetFilled
-    if (fill) state.sheetFilled = true
     const before = hooks.sheetsUrl ? sheetSnapshot(fill ? null : loaded.state) : null
-    const swept = sweep(state, now)
+    const tape: string[] = []
+    const apply = (target: PlatformState) =>
+      withRandomTape(tape, () => {
+        if (fill) target.sheetFilled = true
+        const swept = sweep(target, now)
+        const result =
+          op === 'test.access'
+            ? { data: testAccessView(target), changed: false }
+            : runOp(target, { op, args, auth }, { now, enforceHours: true })
+        return { ...result, swept }
+      })
+
+    let result: ReturnType<typeof apply>
     try {
-      const result =
-        req.op === 'test.access'
-          ? { data: testAccessView(state), changed: false }
-          : runOp(state, { op: req.op, args, auth }, { now, enforceHours: true })
-      const mustSave = result.changed || swept || fill || loaded.state === null
-      if (mustSave) {
+      result = apply(state)
+    } catch (error) {
+      if (!(error instanceof PlatformError)) throw error
+      // Refus calculé sur une copie en mémoire : vérifier sur l’état à jour avant de répondre.
+      if (store.commit && !loaded.fresh && attempt < 2) {
+        attempt = 1
+        continue
+      }
+      return errorResponse(error)
+    }
+
+    const mustSave = result.changed || result.swept || fill || loaded.state === null
+    if (mustSave) {
+      if (store.commit) {
+        const replay: Replay = (base) => {
+          const target = base ?? createLiveSeed()
+          try {
+            apply(target)
+          } catch {
+            /* l’action ne s’applique plus à l’état le plus récent */
+          }
+          return target
+        }
+        if (!store.commit(state, loaded.version, replay)) continue
+      } else {
         const saved = await store.save(state, loaded.version)
         if (!saved) {
-          if (readOnly) {
-            return { status: 200, body: { ok: true, data: result.data } }
-          }
+          if (readOnly) return { status: 200, body: { ok: true, data: result.data } }
           await new Promise((r) => setTimeout(r, 20 + Math.random() * 60))
           continue
         }
-        if (before && hooks.sheetsUrl) {
-          const sync = buildSheetSync(before, state, req.op, args, auth, now)
-          if (sync) {
-            const task = postToSheet(hooks.sheetsUrl, sync)
-            hooks.defer?.(task)
-          }
+      }
+      if (before && hooks.sheetsUrl) {
+        const sync = buildSheetSync(before, state, op, args, auth, now)
+        if (sync) {
+          const task = postToSheet(hooks.sheetsUrl, sync)
+          hooks.defer?.(task)
         }
       }
-      return { status: 200, body: { ok: true, data: result.data } }
-    } catch (error) {
-      if (error instanceof PlatformError) {
-        return {
-          status: error.status,
-          body: { ok: false, code: error.code, message: error.message },
-        }
-      }
-      throw error
     }
+    return { status: 200, body: { ok: true, data: result.data } }
   }
   return {
     status: 503,

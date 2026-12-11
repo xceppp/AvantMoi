@@ -130,6 +130,8 @@ export interface PlatformState {
   feedbacks: Feedback[]
   sessions: StaffSession[]
   idem: Record<string, IdemEntry>
+  /** Les onglets lisibles de la Google Sheet ont reçu une copie complète. */
+  sheetFilled?: boolean
 }
 
 /* ---------- Vues envoyées aux écrans ---------- */

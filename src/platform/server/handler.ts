@@ -63,22 +63,28 @@ export async function handleApi(
   if (req.op === 'test.access') {
     if (!hooks.testAccess) return { status: 200, body: { ok: true, data: { enabled: false } } }
     const loaded = await store.load()
-    const state = loaded.state ?? createLiveSeed()
-    if (!loaded.state) await store.save(state, loaded.version)
-    sweep(state, Date.now())
-    return { status: 200, body: { ok: true, data: testAccessView(state) } }
+    if (loaded.state && (loaded.state.sheetFilled || !hooks.sheetsUrl)) {
+      sweep(loaded.state, Date.now())
+      return { status: 200, body: { ok: true, data: testAccessView(loaded.state) } }
+    }
   }
 
-  const readOnly = READ_ONLY_OPS.has(req.op)
+  const readOnly = READ_ONLY_OPS.has(req.op) || req.op === 'test.access'
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
     const loaded = await store.load(!readOnly || attempt > 0)
     const state = loaded.state ?? createLiveSeed()
     const now = Date.now()
-    const before = hooks.sheetsUrl ? sheetSnapshot(loaded.state) : null
+    // Première fois : tout recopier dans les onglets lisibles, pas seulement la différence.
+    const fill = Boolean(hooks.sheetsUrl) && !state.sheetFilled
+    if (fill) state.sheetFilled = true
+    const before = hooks.sheetsUrl ? sheetSnapshot(fill ? null : loaded.state) : null
     const swept = sweep(state, now)
     try {
-      const result = runOp(state, { op: req.op, args, auth }, { now, enforceHours: true })
-      const mustSave = result.changed || swept || loaded.state === null
+      const result =
+        req.op === 'test.access'
+          ? { data: testAccessView(state), changed: false }
+          : runOp(state, { op: req.op, args, auth }, { now, enforceHours: true })
+      const mustSave = result.changed || swept || fill || loaded.state === null
       if (mustSave) {
         const saved = await store.save(state, loaded.version)
         if (!saved) {

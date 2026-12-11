@@ -33,7 +33,7 @@ export class HttpTransport implements Transport {
 
   async call<T>(op: string, args: Record<string, unknown> = {}, auth: Auth = {}) {
     const controller = new AbortController()
-    const timer = window.setTimeout(() => controller.abort(), 12_000)
+    const timer = window.setTimeout(() => controller.abort(), 25_000)
     let res: Response
     try {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' }

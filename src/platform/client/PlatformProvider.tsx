@@ -83,10 +83,12 @@ export function usePlatformQuery<T>(
   const argsKey = args === null ? null : JSON.stringify(args)
   const authKey = JSON.stringify(options.auth ?? {})
   const seq = useRef(0)
+  const retry = useRef<number | undefined>(undefined)
   const interval = options.intervalMs ?? (transport.kind === 'local' ? 4000 : 3000)
 
   const refresh = useCallback(async () => {
     if (argsKey === null) return
+    window.clearTimeout(retry.current)
     const mine = ++seq.current
     try {
       const result = await transport.call<T>(op, JSON.parse(argsKey), JSON.parse(authKey))
@@ -101,10 +103,12 @@ export function usePlatformQuery<T>(
           ? err
           : new PlatformClientError('server', 'Erreur inattendue.'),
       )
+      // Serveur ou Sheet en train de se réveiller : ne pas attendre un long intervalle.
+      if (interval > 3000) retry.current = window.setTimeout(() => void refresh(), 3000)
     } finally {
       if (mine === seq.current) setLoading(false)
     }
-  }, [argsKey, authKey, op, transport])
+  }, [argsKey, authKey, interval, op, transport])
 
   useEffect(() => {
     if (argsKey === null) {
@@ -125,6 +129,7 @@ export function usePlatformQuery<T>(
     const unsubscribe = transport.subscribe(() => void refresh())
     return () => {
       window.clearInterval(timer)
+      window.clearTimeout(retry.current)
       document.removeEventListener('visibilitychange', onVisible)
       window.removeEventListener('online', onVisible)
       unsubscribe()

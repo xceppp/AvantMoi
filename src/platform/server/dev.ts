@@ -3,11 +3,12 @@ import { resolve } from 'node:path'
 import { FileStore } from './fileStore.js'
 import { testAccessFromEnv } from './handler.js'
 import { handleNode } from './node.js'
-import { redisStoreFromEnv } from './redisStore.js'
+import { sheetStoreFromEnv } from './sheetStore.js'
 import { sheetsUrlFromEnv } from './sheets.js'
 
+/** En local, un fichier ; `AVANTMOI_STORE=sheet` utilise la Google Sheet comme en production. */
 const store =
-  redisStoreFromEnv() ??
+  (process.env.AVANTMOI_STORE === 'sheet' ? sheetStoreFromEnv() : null) ??
   new FileStore(
     resolve(process.cwd(), process.env.AVANTMOI_DATA_FILE ?? '.data/platform-dev.json'),
   )

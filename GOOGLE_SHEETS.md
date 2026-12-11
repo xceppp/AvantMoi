@@ -1,6 +1,12 @@
 # Connecter AvantMoi à Google Sheet
 
-La file d’attente vit sur le serveur AvantMoi. Après chaque action enregistrée (place prise en ligne, inscription ou arrivée à la borne, appel, début, fin, absence, réglages du gérant…), le serveur envoie une copie des lignes modifiées vers une Google Sheet. La Sheet est un registre de consultation : si elle est indisponible, la file continue de fonctionner.
+La Google Sheet est le seul stockage d’AvantMoi : aucune autre base de données. La file partagée complète est rangée dans l’onglet caché **_etat** (ne pas le modifier à la main), et chaque action est écrite avec un numéro de version pour que deux téléphones ne s’écrasent jamais. Après chaque action (place prise en ligne, inscription ou arrivée à la borne, appel, début, fin, absence, réglages du gérant…), le serveur réécrit aussi les onglets lisibles ci-dessous.
+
+Lire ou écrire la file exige un secret partagé entre le serveur et le script :
+
+1. Sur Vercel → **Settings → Environment Variables**, ajoutez `AVANTMOI_SHEET_SECRET` (au moins 16 caractères, gardé privé), puis redéployez.
+2. Le premier appel du serveur enregistre ce secret dans le script (**Paramètres du projet → Propriétés du script → AVANTMOI_SECRET**). Ensuite, seul ce secret est accepté.
+3. Pour changer de secret : supprimez la propriété `AVANTMOI_SECRET` dans le script, puis changez la variable sur Vercel.
 
 **URL déjà intégrée :**
 https://script.google.com/macros/s/AKfycbyskU-hZGXwEm_ZujFbZEPQo23rpOpZk5P-O8zkx4HwQHHem7Uvca3frGbp1L4CLYTN/exec
@@ -36,8 +42,9 @@ Les nouvelles colonnes sont ajoutées en fin de tableau : les lignes existantes 
 Mêmes étapes sur une Sheet vide, avec **Déployer → Nouveau déploiement → Application Web**, puis indiquez l’URL `/exec` au serveur :
 
 ```bash
-AVANTMOI_SHEETS_URL=https://script.google.com/macros/s/XXXX/exec   # copie de la file (serveur)
+AVANTMOI_SHEETS_URL=https://script.google.com/macros/s/XXXX/exec   # stockage de la file (serveur)
+AVANTMOI_SHEET_SECRET=une-longue-phrase-secrete                    # protège l’onglet _etat
 VITE_GOOGLE_SHEETS_URL=https://script.google.com/macros/s/XXXX/exec # comptes clients (téléphones)
 ```
 
-`AVANTMOI_SHEETS_URL=off` coupe la copie côté serveur. La démonstration `/demo` n’écrit jamais dans la Sheet.
+`AVANTMOI_SHEETS_URL=off` coupe la Sheet côté serveur (la file partagée est alors indisponible). La démonstration `/demo` n’écrit jamais dans la Sheet.

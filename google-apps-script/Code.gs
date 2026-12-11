@@ -8,8 +8,12 @@
  *    (garder « Exécuter en tant que : Moi » et « Accès : Tout le monde »)
  *    L’URL /exec reste la même, rien à changer dans l’app.
  *
+ * La Sheet est le seul stockage d’AvantMoi : la file partagée complète est rangée dans
+ * l’onglet caché « _etat » (ne pas le modifier à la main). Lecture et écriture exigent
+ * le secret AVANTMOI_SHEET_SECRET du serveur (voir stateAllowed_).
+ *
  * Qui écrit quoi :
- *   - le serveur AvantMoi (file partagée) : Salons, Prestations, Equipe, Passages, Avis,
+ *   - le serveur AvantMoi (file partagée) : _etat, Salons, Prestations, Equipe, Passages, Avis,
  *     File en direct, Journal
  *   - le téléphone du client : Clients, Redemptions, Journal
  *
@@ -82,13 +86,20 @@ function doPost(e) {
   var lock = LockService.getScriptLock()
   try {
     lock.waitLock(20000)
-    ensureSheets_()
     var body = {}
     if (e && e.postData && e.postData.contents) {
       body = JSON.parse(e.postData.contents)
     }
     var action = body.action || 'log'
     var result
+
+    if (action === 'stateGet') {
+      return json_(stateGet_(body))
+    }
+    if (action === 'stateSave') {
+      return json_(stateSave_(body))
+    }
+    ensureSheets_()
 
     if (action === 'ping') {
       result = { ok: true, action: 'ping' }
@@ -107,6 +118,81 @@ function doPost(e) {
   } finally {
     lock.releaseLock()
   }
+}
+
+/* ---------- La file partagée elle-même (onglet caché « _etat ») ---------- */
+
+var STATE_SHEET = '_etat'
+var STATE_CHUNK = 45000
+
+/**
+ * Le serveur envoie AVANTMOI_SHEET_SECRET. Le premier secret reçu est retenu
+ * (Propriétés du script → AVANTMOI_SECRET) ; ensuite seul ce secret lit ou écrit.
+ * Pour changer de secret : supprimer la propriété AVANTMOI_SECRET.
+ */
+function stateAllowed_(body) {
+  var given = body && body.secret ? String(body.secret) : ''
+  if (given.length < 16) return false
+  var props = PropertiesService.getScriptProperties()
+  var known = props.getProperty('AVANTMOI_SECRET')
+  if (!known) {
+    props.setProperty('AVANTMOI_SECRET', given)
+    return true
+  }
+  return known === given
+}
+
+function stateSheet_() {
+  var ss = SpreadsheetApp.getActive()
+  var sheet = ss.getSheetByName(STATE_SHEET)
+  if (!sheet) {
+    sheet = ss.insertSheet(STATE_SHEET)
+    sheet.getRange('A:A').setNumberFormat('@')
+    sheet.getRange(1, 1, 1, 2).setValues([['0', '0']])
+    sheet.hideSheet()
+  }
+  return sheet
+}
+
+/** Lit la file : version + texte JSON réparti sur plusieurs cellules. */
+function stateGet_(body) {
+  if (!stateAllowed_(body)) return { ok: false, error: 'forbidden' }
+  var sheet = stateSheet_()
+  var head = sheet.getRange(1, 1, 1, 2).getValues()[0]
+  var version = Number(head[0]) || 0
+  var count = Number(head[1]) || 0
+  var text = ''
+  if (count > 0) {
+    text = sheet
+      .getRange(2, 1, count, 1)
+      .getValues()
+      .map(function (row) { return String(row[0]).slice(1) })
+      .join('')
+  }
+  return { ok: true, version: version, state: text || null }
+}
+
+/** Écrit la file seulement si personne n’a écrit depuis la lecture (version). */
+function stateSave_(body) {
+  if (!stateAllowed_(body)) return { ok: false, error: 'forbidden' }
+  var sheet = stateSheet_()
+  var head = sheet.getRange(1, 1, 1, 2).getValues()[0]
+  var version = Number(head[0]) || 0
+  var oldCount = Number(head[1]) || 0
+  if (version !== Number(body.expectedVersion)) {
+    return { ok: true, saved: false, version: version }
+  }
+  var text = String(body.state || '')
+  var rows = []
+  // « ~ » devant chaque morceau : la Sheet ne le prend jamais pour un nombre ou une formule.
+  for (var i = 0; i < text.length; i += STATE_CHUNK) rows.push(['~' + text.slice(i, i + STATE_CHUNK)])
+  if (rows.length) sheet.getRange(2, 1, rows.length, 1).setValues(rows)
+  if (oldCount > rows.length) {
+    sheet.getRange(2 + rows.length, 1, oldCount - rows.length, 1).clearContent()
+  }
+  sheet.getRange(1, 1, 1, 2).setValues([[String(version + 1), String(rows.length)]])
+  SpreadsheetApp.flush()
+  return { ok: true, saved: true, version: version + 1 }
 }
 
 /** Envoyé par le serveur après chaque action sur la file. */

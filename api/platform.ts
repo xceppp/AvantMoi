@@ -2,10 +2,10 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { waitUntil } from '@vercel/functions'
 import { testAccessFromEnv } from '../src/platform/server/handler.js'
 import { handleNode } from '../src/platform/server/node.js'
-import { redisStoreFromEnv } from '../src/platform/server/redisStore.js'
+import { sheetStoreFromEnv } from '../src/platform/server/sheetStore.js'
 import { sheetsUrlFromEnv } from '../src/platform/server/sheets.js'
 
-const store = redisStoreFromEnv()
+const store = sheetStoreFromEnv()
 const sheetsUrl = sheetsUrlFromEnv()
 const testAccess = testAccessFromEnv()
 

@@ -11,7 +11,8 @@ export interface Loaded {
 
 /** Stockage partagé : `save` échoue si quelqu’un a écrit entre-temps. */
 export interface StateStore {
-  load(): Promise<Loaded>
+  /** `fresh` : ignorer un éventuel cache de lecture (avant une écriture). */
+  load(fresh?: boolean): Promise<Loaded>
   save(state: PlatformState, expectedVersion: number): Promise<boolean>
 }
 
@@ -47,7 +48,8 @@ export async function handleApi(
       body: {
         ok: false,
         code: 'not_configured',
-        message: 'La file partagée n’est pas encore branchée sur ce serveur.',
+        message:
+          'La file partagée n’est pas encore branchée : ajoutez AVANTMOI_SHEET_SECRET sur le serveur.',
       },
     }
   }
@@ -67,8 +69,9 @@ export async function handleApi(
     return { status: 200, body: { ok: true, data: testAccessView(state) } }
   }
 
+  const readOnly = READ_ONLY_OPS.has(req.op)
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
-    const loaded = await store.load()
+    const loaded = await store.load(!readOnly || attempt > 0)
     const state = loaded.state ?? createLiveSeed()
     const now = Date.now()
     const before = hooks.sheetsUrl ? sheetSnapshot(loaded.state) : null
@@ -79,7 +82,7 @@ export async function handleApi(
       if (mustSave) {
         const saved = await store.save(state, loaded.version)
         if (!saved) {
-          if (READ_ONLY_OPS.has(req.op)) {
+          if (readOnly) {
             return { status: 200, body: { ok: true, data: result.data } }
           }
           await new Promise((r) => setTimeout(r, 20 + Math.random() * 60))
